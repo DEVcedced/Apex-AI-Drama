@@ -2,7 +2,7 @@
     <style name="Theme.Apex" parent="Theme.SplashScreen">
         <item name="windowSplashScreenBackground">#08030F</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_apex_logo</item>
-        <item name="windowSplashScreenAnimationDuration">650</item>
+        <item name="windowSplashScreenAnimationDuration">800</item>
         <item name="postSplashScreenTheme">@style/Theme.Apex.App</item>
     </style>
     <style name="Theme.Apex.App" parent="@android:style/Theme.Material.NoActionBar">
