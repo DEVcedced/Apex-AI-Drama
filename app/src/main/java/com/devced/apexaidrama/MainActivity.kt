@@ -71,6 +71,7 @@ class MainActivity : ComponentActivity() {
 fun ApexApp() {
     var splash by remember { mutableStateOf(true) }
     var tab by remember { mutableStateOf("Home") }
+    var supportChat by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Drama?>(null) }
     var query by remember { mutableStateOf("") }
     var saved by remember { mutableStateOf(setOf<String>()) }
@@ -80,6 +81,7 @@ fun ApexApp() {
         Surface(Modifier.fillMaxSize(), color = Night) {
             when {
                 splash -> PremiumSplash()
+                supportChat -> SupportChatScreen(onBack = { supportChat = false })
                 selected != null -> DramaDetails(selected!!, saved.contains(selected!!.title),
                     { saved = if (saved.contains(selected!!.title)) saved - selected!!.title else saved + selected!!.title },
                     { selected = null })
@@ -88,7 +90,7 @@ fun ApexApp() {
                         when (tab) {
                             "Search" -> SearchScreen(query, { query = it }) { selected = it }
                             "Watchlist" -> WatchlistScreen(dramas.filter { saved.contains(it.title) }) { selected = it }
-                            "Profile" -> ProfileScreen(saved.size)
+                            "Profile" -> ProfileScreen(saved.size, onOpenSupportChat = { supportChat = true })
                             else -> HomeScreen(saved = saved, onToggleSave = { title -> saved = if (saved.contains(title)) saved - title else saved + title }) { selected = it }
                         }
                     }
@@ -383,7 +385,7 @@ fun DramaDetails(drama: Drama, isSaved: Boolean, onSave: () -> Unit, onBack: () 
 }
 
 @Composable
-fun ProfileScreen(savedCount: Int) {
+fun ProfileScreen(savedCount: Int, onOpenSupportChat: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("apex_rewards", android.content.Context.MODE_PRIVATE) }
     val today = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
@@ -493,6 +495,11 @@ fun ProfileScreen(savedCount: Int) {
             Spacer(Modifier.height(13.dp))
             Text("Coins are currently in-app points only. They cannot be exchanged for cash, GCash, or other money.",
                 color = Muted, fontSize = 9.sp, lineHeight = 13.sp, modifier = Modifier.fillMaxWidth())
+            OutlinedButton(onClick = onOpenSupportChat, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), shape = RoundedCornerShape(14.dp)) {
+                Icon(Icons.Default.ChatBubbleOutline, contentDescription = null)
+                Spacer(Modifier.width(8.dp))
+                Text("REPORT CHAT TO ADMIN", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+            }
             Text("APEX AI DRAMA  •  Stories beyond expectation", color = Violet, fontSize = 9.sp,
                 fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.padding(top = 13.dp, bottom = 12.dp))
         }
