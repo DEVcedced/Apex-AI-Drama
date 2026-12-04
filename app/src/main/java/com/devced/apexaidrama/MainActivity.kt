@@ -224,7 +224,8 @@ fun TikTokDramaPage(
             Box(Modifier.size(190.dp).clip(RoundedCornerShape(30.dp))) {
                 PosterTile(drama, Modifier.fillMaxSize())
             }
-            Text("PREVIEW • VIDEO SOURCE NOT CONNECTED", color = Muted, fontSize = 8.sp,
+            Text(if (drama.videoUrl == null) "ARTWORK PREVIEW • TRAILER COMING SOON" else "OFFICIAL VIDEO",
+                color = Gold, fontSize = 8.sp, fontWeight = FontWeight.Bold,
                 letterSpacing = 1.sp, modifier = Modifier.padding(top = 13.dp))
         }
         Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(.78f).padding(start = 18.dp, end = 8.dp, bottom = 24.dp)) {
@@ -330,7 +331,7 @@ fun PosterTile(drama: Drama, modifier: Modifier = Modifier) {
                 .background(Brush.radialGradient(listOf(Color(0x99D7B5FF), Color(0x553F236B), Color.Transparent)))
         )
         Box(
-            Modifier.fillMaxWidth(1.35f).height(2.dp).align(Alignment.Center)
+            Modifier.fillMaxWidth(1f).height(2.dp).align(Alignment.Center)
                 .rotate(-42f)
                 .background(Brush.horizontalGradient(listOf(Color.Transparent, Gold.copy(alpha = .7f), Violet.copy(alpha = .5f), Color.Transparent)))
         )
