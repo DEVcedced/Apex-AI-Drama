@@ -26,6 +26,9 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
@@ -118,53 +121,80 @@ fun ApexApp() {
 
 @Composable
 fun ApexMark(size: androidx.compose.ui.unit.Dp = 54.dp) {
-    Box(
-        Modifier.size(size).clip(RoundedCornerShape(size / 3))
-            .background(Brush.radialGradient(listOf(Color(0xFF442080), Color(0xFF170B2B), Color(0xFF080511))))
-            .border(1.dp, Color(0xFFFFD66B).copy(alpha = .85f), RoundedCornerShape(size / 3)),
-        contentAlignment = Alignment.Center
-    ) {
-        Box(Modifier.size(size * .76f).rotate(45f)
-            .border((size.value * .035f).dp, Color(0xFFB85CFF).copy(alpha = .9f), RoundedCornerShape(size / 5)))
-        Text("A", color = Color(0xFFFFD66B), fontSize = (size.value * .68f).sp,
-            fontWeight = FontWeight.Black, letterSpacing = (-2).sp)
-        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth(.48f).height(size * .055f)
-            .clip(CircleShape).background(Color(0xFFCE7BFF)))
-        Box(Modifier.align(Alignment.TopEnd).padding(size / 7).size(size / 10)
-            .clip(CircleShape).background(Color(0xFFFFE39A)))
-    }
+    Image(
+        painter = painterResource(id = R.drawable.ic_apex_logo),
+        contentDescription = "Apex AI Drama premium logo",
+        contentScale = ContentScale.Fit,
+        modifier = Modifier.size(size)
+    )
 }
 
 @Composable
 fun PremiumSplash() {
-    Box(Modifier.fillMaxSize().background(
-        Brush.verticalGradient(listOf(Color(0xFF241044), Color(0xFF10091D), Color(0xFF05030B)))),
-        contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxWidth().fillMaxHeight(.72f).align(Alignment.TopCenter)
-            .background(Brush.radialGradient(listOf(Color(0x995B27B5), Color(0x332A0B55), Color.Transparent))))
-        Box(Modifier.fillMaxWidth().height(2.dp).align(Alignment.BottomCenter)
-            .background(Brush.horizontalGradient(listOf(Color.Transparent, Color(0xFFB85CFF), Color(0xFFFFD66B), Color.Transparent))))
-        Column(horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.padding(horizontal = 28.dp)) {
-            Box(contentAlignment = Alignment.Center) {
-                Box(Modifier.size(190.dp).rotate(45f).border(1.dp, Color(0xFFFFD66B).copy(alpha = .45f), RoundedCornerShape(42.dp)))
-                Box(Modifier.size(166.dp).rotate(-45f).border(1.dp, Color(0xFFB85CFF).copy(alpha = .55f), RoundedCornerShape(38.dp)))
-                ApexMark(132.dp)
-            }
-            Spacer(Modifier.height(32.dp))
-            Text("APEX", fontSize = 43.sp, fontWeight = FontWeight.Black,
-                letterSpacing = 9.sp, color = Color(0xFFFFD66B))
-            Text("AI DRAMA", color = Color(0xFFE8D5FF), fontSize = 17.sp,
-                fontWeight = FontWeight.ExtraBold, letterSpacing = 6.sp)
-            Spacer(Modifier.height(16.dp))
-            Box(Modifier.width(64.dp).height(3.dp).clip(CircleShape)
-                .background(Brush.horizontalGradient(listOf(Color(0xFFB85CFF), Color(0xFFFFD66B)))))
-            Spacer(Modifier.height(18.dp))
-            Text("STORIES THAT PULL YOU IN", color = Color(0xFFFFD66B),
-                fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-            Spacer(Modifier.height(62.dp))
-            CircularProgressIndicator(color = Color(0xFFCE7BFF), strokeWidth = 3.dp,
-                modifier = Modifier.size(26.dp))
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                listOf(Color(0xFF08030F), Color(0xFF18082D), Color(0xFF05020A))
+            )
+        ),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            Modifier.fillMaxWidth().fillMaxHeight(.78f).align(Alignment.TopCenter)
+                .background(
+                    Brush.radialGradient(
+                        listOf(Color(0x995F24B4), Color(0x44310A69), Color.Transparent)
+                    )
+                )
+        )
+        Box(
+            Modifier.fillMaxWidth().height(2.dp).align(Alignment.BottomCenter)
+                .background(
+                    Brush.horizontalGradient(
+                        listOf(Color.Transparent, Color(0xFF9A42FF), Color(0xFFFFD66B), Color.Transparent)
+                    )
+                )
+        )
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp)
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.ic_apex_logo),
+                contentDescription = "Apex AI Drama",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(286.dp)
+            )
+            Spacer(Modifier.height(20.dp))
+            Text(
+                "THE ULTIMATE DRAMA EXPERIENCE",
+                color = Color(0xFFFFD66B),
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 2.sp
+            )
+            Spacer(Modifier.height(10.dp))
+            Text(
+                "WATCH  •  ENJOY  •  MORE",
+                color = Color(0xFFE8D5FF),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.SemiBold,
+                letterSpacing = 2.sp
+            )
+            Spacer(Modifier.height(58.dp))
+            CircularProgressIndicator(
+                color = Color(0xFFFFD66B),
+                trackColor = Color(0xFF4A286B),
+                strokeWidth = 3.dp,
+                modifier = Modifier.size(25.dp)
+            )
+            Spacer(Modifier.height(14.dp))
+            Text(
+                "POWERED BY AI",
+                color = Color(0xFFBDA8D7),
+                fontSize = 9.sp,
+                letterSpacing = 2.sp
+            )
         }
     }
 }
