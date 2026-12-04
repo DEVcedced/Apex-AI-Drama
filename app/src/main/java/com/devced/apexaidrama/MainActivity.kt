@@ -114,27 +114,44 @@ fun ApexApp() {
 
 @Composable
 fun ApexMark(size: androidx.compose.ui.unit.Dp = 54.dp) {
-    Box(Modifier.size(size).clip(RoundedCornerShape(size / 3))
-        .background(Brush.linearGradient(listOf(Color(0xFFB79AFF), Color(0xFF6540C8), Color(0xFF29204A)))),
-        contentAlignment = Alignment.Center) {
-        Text("A", color = Color.White, fontSize = (size.value * .58f).sp, fontWeight = FontWeight.Black)
-        Box(Modifier.align(Alignment.BottomEnd).padding(7.dp).size(size / 8).clip(CircleShape).background(Gold))
+    Box(
+        Modifier.size(size).clip(RoundedCornerShape(size / 3))
+            .background(Brush.linearGradient(listOf(Color(0xFF170B35), Color(0xFF5122A8), Color(0xFF10091F)))),
+        contentAlignment = Alignment.Center
+    ) {
+        Text("A", color = Color(0xFFFFD66B), fontSize = (size.value * .62f).sp,
+            fontWeight = FontWeight.Black)
+        Text("♛", color = Color(0xFFFFD66B), fontSize = (size.value * .28f).sp,
+            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-size * .08f)))
+        Box(Modifier.align(Alignment.BottomEnd).padding(size / 8).size(size / 7)
+            .clip(CircleShape).background(Color(0xFFB44DFF)))
     }
 }
 
 @Composable
 fun PremiumSplash() {
-    Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color(0xFF171329), Night, Night))),
+    Box(Modifier.fillMaxSize().background(
+        Brush.verticalGradient(listOf(Color(0xFF2B1055), Color(0xFF10091F), Color(0xFF05030D)))),
         contentAlignment = Alignment.Center) {
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            ApexMark(96.dp)
-            Spacer(Modifier.height(22.dp))
-            Text("APEX", fontSize = 31.sp, fontWeight = FontWeight.Black, letterSpacing = 8.sp)
-            Text("AI  DRAMA", color = Violet, fontSize = 13.sp, fontWeight = FontWeight.Bold, letterSpacing = 5.sp)
-            Spacer(Modifier.height(34.dp))
-            CircularProgressIndicator(color = Violet, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
-            Spacer(Modifier.height(16.dp))
-            Text("STORIES BEYOND EXPECTATION", color = Muted, fontSize = 9.sp, letterSpacing = 2.sp)
+        Box(Modifier.fillMaxWidth().fillMaxHeight(.42f).align(Alignment.TopCenter)
+            .background(Brush.radialGradient(listOf(Color(0x665E20B8), Color.Transparent))))
+        Column(horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.padding(horizontal = 28.dp)) {
+            ApexMark(124.dp)
+            Spacer(Modifier.height(25.dp))
+            Text("APEX", fontSize = 36.sp, fontWeight = FontWeight.Black,
+                letterSpacing = 7.sp, color = Color(0xFFFFD66B))
+            Text("AI DRAMA", color = Color(0xFFC58AFF), fontSize = 17.sp,
+                fontWeight = FontWeight.ExtraBold, letterSpacing = 5.sp)
+            Spacer(Modifier.height(12.dp))
+            Text("WATCH  •  ENJOY  •  EARN", color = Color(0xFFFFD66B),
+                fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+            Spacer(Modifier.height(54.dp))
+            CircularProgressIndicator(color = Color(0xFFB44DFF), strokeWidth = 3.dp,
+                modifier = Modifier.size(27.dp))
+            Spacer(Modifier.height(18.dp))
+            Text("YOUR ULTIMATE AI DRAMA EXPERIENCE", color = Color(0xFFD8C9F4),
+                fontSize = 9.sp, letterSpacing = 1.5.sp)
         }
     }
 }
