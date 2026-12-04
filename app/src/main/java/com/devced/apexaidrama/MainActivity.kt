@@ -23,6 +23,12 @@ import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import androidx.media3.ui.AspectRatioFrameLayout
 import android.content.Intent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,7 +50,7 @@ private val Violet = Color(0xFF9B78FF)
 private val Gold = Color(0xFFE7C88A)
 private val Muted = Color(0xFFA5ADC0)
 
-data class Drama(val title: String, val genre: String, val episodes: Int, val description: String, val tag: String)
+data class Drama(val title: String, val genre: String, val episodes: Int, val description: String, val tag: String, val videoUrl: String? = null)
 private val dramas = listOf(
     Drama("The Last Promise", "Romance • Drama", 16, "Two strangers make a promise that changes both of their lives. A story of trust, timing and second chances.", "EDITOR'S PICK"),
     Drama("Shadow Protocol", "Thriller • Mystery", 12, "A quiet analyst discovers a secret hidden inside a powerful company. Every answer reveals another question.", "TOP THRILLER"),
@@ -322,13 +328,43 @@ fun DramaList(list: List<Drama>, onSelect: (Drama) -> Unit) {
 }
 
 @Composable
+fun ApexVideoPlayer(videoUrl: String) {
+    val context = LocalContext.current
+    val player = remember(videoUrl) {
+        ExoPlayer.Builder(context).build().apply {
+            setMediaItem(MediaItem.fromUri(videoUrl))
+            prepare()
+            playWhenReady = false
+        }
+    }
+    DisposableEffect(player) {
+        onDispose { player.release() }
+    }
+    AndroidView(
+        modifier = Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(24.dp)),
+        factory = { viewContext ->
+            PlayerView(viewContext).apply {
+                this.player = player
+                useController = true
+                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+            }
+        },
+        update = { it.player = player }
+    )
+}
+
+@Composable
 fun DramaDetails(drama: Drama, isSaved: Boolean, onSave: () -> Unit, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         Text("‹   BACK TO DISCOVER", color = Violet, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp,
             modifier = Modifier.clickable { onBack() }.padding(20.dp))
-        Box(Modifier.fillMaxWidth().height(245.dp).padding(horizontal = 18.dp).clip(RoundedCornerShape(24.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF59417F), Color(0xFF20243A), Night))), contentAlignment = Alignment.Center) {
-            ApexMark(84.dp)
+        if (drama.videoUrl != null) {
+            ApexVideoPlayer(drama.videoUrl)
+        } else {
+            Box(Modifier.fillMaxWidth().height(245.dp).padding(horizontal = 18.dp).clip(RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF59417F), Color(0xFF20243A), Night))), contentAlignment = Alignment.Center) {
+                ApexMark(84.dp)
+            }
         }
         Column(Modifier.padding(22.dp)) {
             Text(drama.tag, color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
@@ -342,7 +378,7 @@ fun DramaDetails(drama: Drama, isSaved: Boolean, onSave: () -> Unit, onBack: () 
                 Spacer(Modifier.width(8.dp))
                 Text(if (isSaved) "SAVED — REMOVE FROM WATCHLIST" else "ADD TO MY WATCHLIST", fontWeight = FontWeight.Bold, fontSize = 11.sp)
             }
-            Text("Video playback will be enabled when official drama sources are connected.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 18.dp))
+            Text(if (drama.videoUrl == null) "VIDEO NOT UPLOADED YET • Add its Supabase Storage public URL to this drama entry to enable playback." else "Now playing from Apex video storage.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 18.dp))
         }
     }
 }
