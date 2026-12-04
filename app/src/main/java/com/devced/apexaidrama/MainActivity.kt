@@ -51,11 +51,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val Night = Color(0xFF211A31)
-private val Panel = Color(0xFF302640)
-private val Violet = Color(0xFFAA8BFF)
-private val Gold = Color(0xFFE8C987)
-private val Muted = Color(0xFFAAA3BA)
+private val Night = Color(0xFF111315)
+private val Panel = Color(0xFF1D2022)
+private val Violet = Color(0xFFD2B77A)
+private val Gold = Color(0xFFE0C58A)
+private val Muted = Color(0xFFA8A49A)
 
 data class Drama(val title: String, val genre: String, val episodes: Int, val description: String, val tag: String, val videoUrl: String? = null)
 private val dramas = listOf(
@@ -70,8 +70,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(36, 28, 53)
-        window.navigationBarColor = android.graphics.Color.rgb(36, 28, 53)
+        window.statusBarColor = android.graphics.Color.rgb(17, 19, 21)
+        window.navigationBarColor = android.graphics.Color.rgb(17, 19, 21)
         setContent { ApexApp() }
     }
 }
@@ -154,7 +154,7 @@ fun PremiumSplash() {
     Box(
         Modifier.fillMaxSize().background(
             Brush.verticalGradient(
-                listOf(Color(0xFF1D1530), Color(0xFF18082D), Color(0xFF171021))
+                listOf(Color(0xFF111315), Color(0xFF191A1B), Color(0xFF0D0F10))
             )
         ),
         contentAlignment = Alignment.Center
@@ -163,7 +163,7 @@ fun PremiumSplash() {
             Modifier.fillMaxWidth().fillMaxHeight(.78f).align(Alignment.TopCenter)
                 .background(
                     Brush.radialGradient(
-                        listOf(Color(0x995F24B4), Color(0x44310A69), Color.Transparent)
+                        listOf(Color(0x997A6743), Color(0x444A3B25), Color.Transparent)
                     )
                 )
         )
@@ -171,7 +171,7 @@ fun PremiumSplash() {
             Modifier.fillMaxWidth().height(2.dp).align(Alignment.BottomCenter)
                 .background(
                     Brush.horizontalGradient(
-                        listOf(Color.Transparent, Color(0xFF9A42FF), Color(0xFFFFD66B), Color.Transparent)
+                        listOf(Color.Transparent, Color(0xFFB99A5E), Color(0xFFE0C58A), Color.Transparent)
                     )
                 )
         )
@@ -188,7 +188,7 @@ fun PremiumSplash() {
             Spacer(Modifier.height(20.dp))
             Text(
                 "THE ULTIMATE DRAMA EXPERIENCE",
-                color = Color(0xFFFFD66B),
+                color = Color(0xFFE0C58A),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 2.sp
@@ -196,22 +196,22 @@ fun PremiumSplash() {
             Spacer(Modifier.height(10.dp))
             Text(
                 "WATCH  •  ENJOY  •  MORE",
-                color = Color(0xFFE8D5FF),
+                color = Color(0xFFE6E0D4),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 2.sp
             )
             Spacer(Modifier.height(58.dp))
             CircularProgressIndicator(
-                color = Color(0xFFFFD66B),
-                trackColor = Color(0xFF4A286B),
+                color = Color(0xFFE0C58A),
+                trackColor = Color(0xFF51452F),
                 strokeWidth = 3.dp,
                 modifier = Modifier.size(25.dp)
             )
             Spacer(Modifier.height(14.dp))
             Text(
                 "POWERED BY AI",
-                color = Color(0xFFBDA8D7),
+                color = Color(0xFFB7AD98),
                 fontSize = 9.sp,
                 letterSpacing = 2.sp
             )
@@ -257,11 +257,11 @@ fun TikTokDramaPage(
     val context = LocalContext.current
     var liked by remember(drama.title) { mutableStateOf(false) }
     Box(
-        Modifier.fillMaxSize().background(            Brush.linearGradient(listOf(Color(0xFF654A86), Color(0xFF17152B), Color(0xFF241C35), Color(0xFF241B3B)))
+        Modifier.fillMaxSize().background(            Brush.linearGradient(listOf(Color(0xFF343330), Color(0xFF111315), Color(0xFF202224), Color(0xFF181A1C)))
         )
     ) {
         Box(Modifier.fillMaxWidth().fillMaxHeight(.72f)
-            .background(Brush.verticalGradient(listOf(Color(0xFF8D6CCB).copy(alpha = .30f), Color.Transparent, Night))))
+            .background(Brush.verticalGradient(listOf(Color(0xFF8B7955).copy(alpha = .30f), Color.Transparent, Night))))
         Column(Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 18.dp)) {
             Text("APEX", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
             Text("DRAMA FEED", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
@@ -332,12 +332,12 @@ fun TikTokDramaPage(
 @Composable
 fun FeaturedCard(drama: Drama, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-        .background(Brush.linearGradient(listOf(Color(0xFF654A86), Color(0xFF3B2D50), Panel)))
+        .background(Brush.linearGradient(listOf(Color(0xFF343330), Color(0xFF292A2A), Panel)))
         .clickable { onClick() }.padding(20.dp)) {
         Text("✦  ${drama.tag}     •     APEX ORIGINAL", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         Spacer(Modifier.height(42.dp))
         Text(drama.title, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(drama.genre, color = Color(0xFFD2C4FF), fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
+        Text(drama.genre, color = Color(0xFFD9D0BD), fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
         Text(drama.description, color = Color.White.copy(alpha = .75f), fontSize = 12.sp, lineHeight = 18.sp,
             maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp))
         Spacer(Modifier.height(18.dp))
@@ -370,7 +370,7 @@ fun TrendingCard(rank: Int, drama: Drama, onClick: () -> Unit) {
 fun PosterTile(drama: Drama, modifier: Modifier = Modifier) {
     BoxWithConstraints(
         modifier.clip(RoundedCornerShape(14.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF4A2C72), Color(0xFF392746), Color(0xFF30233F))))
+            .background(Brush.linearGradient(listOf(Color(0xFF51452F), Color(0xFF292827), Color(0xFF242526))))
     ) {
         val hero = maxWidth > 120.dp
         Box(
@@ -392,7 +392,7 @@ fun PosterTile(drama: Drama, modifier: Modifier = Modifier) {
         if (hero) {
             Column(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth().background(
-                    Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE211A31)))
+                    Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE111315)))
                 ).padding(15.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -429,7 +429,7 @@ fun SearchScreen(query: String, onQuery: (String) -> Unit, onSelect: (Drama) -> 
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search", tint = Violet) },
                 singleLine = true, shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Violet, unfocusedBorderColor = Color(0xFF393047),
+                    focusedBorderColor = Violet, unfocusedBorderColor = Color(0xFF2B2B29),
                     focusedContainerColor = Panel, unfocusedContainerColor = Panel,
                     focusedTextColor = Color.White, unfocusedTextColor = Color.White,
                     cursorColor = Gold
@@ -523,11 +523,11 @@ fun DramaDetails(drama: Drama, isSaved: Boolean, onSave: () -> Unit, onBack: () 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(330.dp)
                 .clip(RoundedCornerShape(26.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF4B2C70), Color(0xFF20162F), Color(0xFF090711))))) {
+                .background(Brush.linearGradient(listOf(Color(0xFF51452F), Color(0xFF191A1B), Color(0xFF0B0D0E))))) {
                 if (drama.videoUrl != null) ApexVideoPlayer(drama.videoUrl)
                 else {
                     Box(Modifier.fillMaxSize().background(Brush.radialGradient(
-                        listOf(Color(0x995E3C91), Color(0x442B1946), Color.Transparent)
+                        listOf(Color(0x996E5A37), Color(0x443D3324), Color.Transparent)
                     )), contentAlignment = Alignment.Center) {
                         PosterTile(drama, Modifier.fillMaxSize())
                         Box(Modifier.align(Alignment.Center).size(76.dp).clip(CircleShape)
@@ -551,14 +551,14 @@ fun DramaDetails(drama: Drama, isSaved: Boolean, onSave: () -> Unit, onBack: () 
                 Spacer(Modifier.height(17.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Apex Pick", "Full story", "Premium feel").forEach { label ->
-                        Text(label, color = Color(0xFFE4D8F7), fontSize = 9.sp,
+                        Text(label, color = Color(0xFFE6E0D4), fontSize = 9.sp,
                             modifier = Modifier.clip(RoundedCornerShape(30.dp)).background(Panel)
                                 .padding(horizontal = 11.dp, vertical = 8.dp))
                     }
                 }
                 Text("ABOUT THIS SERIES", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold,
                     letterSpacing = 1.6.sp, modifier = Modifier.padding(top = 24.dp))
-                Text(drama.description, color = Color(0xFFC5BDCF), fontSize = 13.sp, lineHeight = 21.sp,
+                Text(drama.description, color = Color(0xFFB9B3A7), fontSize = 13.sp, lineHeight = 21.sp,
                     modifier = Modifier.padding(top = 8.dp))
                 Spacer(Modifier.height(22.dp))
                 Button(onClick = onSave, modifier = Modifier.fillMaxWidth().height(54.dp),
@@ -665,7 +665,7 @@ fun ProfileScreen(savedCount: Int, hasExploredDrama: Boolean, onOpenReportIssue:
 
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF654A86), Panel))).padding(14.dp),
+                    .background(Brush.linearGradient(listOf(Color(0xFF343330), Panel))).padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
@@ -683,7 +683,7 @@ fun ProfileScreen(savedCount: Int, hasExploredDrama: Boolean, onOpenReportIssue:
                         }
                     },
                     enabled = !checkedIn,
-                    colors = ButtonDefaults.buttonColors(containerColor = Violet, disabledContainerColor = Color(0xFF343044)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Violet, disabledContainerColor = Color(0xFF292B2D)),
                     contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)
                 ) { Text(if (checkedIn) "CLAIMED" else "+10", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
             }
