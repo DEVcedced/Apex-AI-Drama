@@ -88,6 +88,17 @@ fun ApexApp() {
     var saved by remember {
         mutableStateOf(watchlistPrefs.getStringSet("saved_titles", emptySet())?.toSet() ?: emptySet())
     }
+    val rewardPrefs = remember { context.getSharedPreferences("apex_rewards", android.content.Context.MODE_PRIVATE) }
+    val todayKey = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+    var exploredToday by remember {
+        mutableStateOf(rewardPrefs.getString("explored_date", "") == todayKey)
+    }
+    LaunchedEffect(selected?.title) {
+        if (selected != null && !exploredToday) {
+            exploredToday = true
+            rewardPrefs.edit().putString("explored_date", todayKey).apply()
+        }
+    }
     fun toggleSaved(title: String) {
         val updated = if (saved.contains(title)) saved - title else saved + title
         saved = updated
@@ -108,7 +119,7 @@ fun ApexApp() {
                         when (tab) {
                             "Search" -> SearchScreen(query, { query = it }) { selected = it }
                             "Watchlist" -> WatchlistScreen(dramas.filter { saved.contains(it.title) }) { selected = it }
-                            "Profile" -> ProfileScreen(saved.size, onOpenReportIssue = { reportIssue = true })
+                            "Profile" -> ProfileScreen(saved.size, exploredToday, onOpenReportIssue = { reportIssue = true })
                             else -> HomeScreen(saved = saved, onToggleSave = { title -> toggleSaved(title) }) { selected = it }
                         }
                     }
@@ -489,7 +500,7 @@ fun DramaDetails(drama: Drama, isSaved: Boolean, onSave: () -> Unit, onBack: () 
 }
 
 @Composable
-fun ProfileScreen(savedCount: Int, onOpenReportIssue: () -> Unit) {
+fun ProfileScreen(savedCount: Int, hasExploredDrama: Boolean, onOpenReportIssue: () -> Unit) {
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("apex_rewards", android.content.Context.MODE_PRIVATE) }
     val today = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
@@ -587,7 +598,8 @@ fun ProfileScreen(savedCount: Int, onOpenReportIssue: () -> Unit) {
             Spacer(Modifier.height(15.dp))
             Text("Daily missions", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(8.dp))
-            RewardMission("Explore a drama", "Open any drama details", 5, "explore", claimedMissions.contains("explore")) {
+            RewardMission("Explore a drama", "Open any drama details", 5, "explore",
+                claimedMissions.contains("explore"), enabled = hasExploredDrama) {
                 claimMission("explore", 5)
             }
             Spacer(Modifier.height(7.dp))
