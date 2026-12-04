@@ -1,172 +1,248 @@
 package com.devced.apexaidrama
+
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.BugReport
+import androidx.compose.material.icons.filled.Send
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 
-private const val API_URL = "https://erexgcvbvchossehranl.supabase.co"
-private const val API_KEY = "sb_publishable_UcEBz_Hgbbc4MDbLxmB-NA_0-7Et4iu"
-private const val SESSION_PREFS = "apex_support_auth"
+private const val REPORT_API_URL = "https://erexgcvbvchossehranl.supabase.co"
+private const val REPORT_API_KEY = "sb_publishable_UcEBz_Hgbbc4MDbLxmB-NA_0-7Et4iu"
+private const val REPORT_SESSION_PREFS = "apex_support_auth"
 
-data class SupportMessage(val id: Long, val senderRole: String, val message: String, val createdAt: String)
-private data class ChatSession(val access: String, val refresh: String, val userId: String, val expiry: Long)
+private data class ReportSession(val access: String, val refresh: String, val userId: String, val expiry: Long)
 
-private object ChatApi {
-    private fun request(path: String, method: String, token: String? = null, body: JSONObject? = null): String {
-        val c = URL(API_URL + path).openConnection() as HttpURLConnection
+private object ReportApi {
+    private fun request(path: String, method: String, token: String? = null, body: JSONObject? = null, prefer: String? = null): String {
+        val connection = URL(REPORT_API_URL + path).openConnection() as HttpURLConnection
         try {
-            c.requestMethod = method
-            c.connectTimeout = 15000
-            c.readTimeout = 15000
-            c.setRequestProperty("apikey", API_KEY)
-            c.setRequestProperty("Accept", "application/json")
-            if (token != null) c.setRequestProperty("Authorization", "Bearer " + token)
+            connection.requestMethod = method
+            connection.connectTimeout = 15000
+            connection.readTimeout = 20000
+            connection.setRequestProperty("apikey", REPORT_API_KEY)
+            connection.setRequestProperty("Accept", "application/json")
+            if (token != null) connection.setRequestProperty("Authorization", "Bearer $token")
+            if (prefer != null) connection.setRequestProperty("Prefer", prefer)
             if (body != null) {
-                c.doOutput = true
-                c.setRequestProperty("Content-Type", "application/json")
-                c.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
+                connection.doOutput = true
+                connection.setRequestProperty("Content-Type", "application/json")
+                connection.outputStream.use { it.write(body.toString().toByteArray(Charsets.UTF_8)) }
             }
-            val status = c.responseCode
-            val stream = if (status in 200..299) c.inputStream else c.errorStream
-            val result = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
+            val status = connection.responseCode
+            val stream = if (status in 200..299) connection.inputStream else connection.errorStream
+            val response = stream?.bufferedReader()?.use { it.readText() }.orEmpty()
             if (status !in 200..299) {
-                val detail = runCatching { JSONObject(result).optString("message") }.getOrDefault(result)
-                error("Supabase $status: " + detail)
+                val detail = runCatching { JSONObject(response).optString("message") }.getOrDefault(response)
+                error("Server $status: $detail")
             }
-            return result
-        } finally { c.disconnect() }
+            return response
+        } finally {
+            connection.disconnect()
+        }
     }
 
-    private fun save(context: Context, json: JSONObject): ChatSession {
-        val user = json.optJSONObject("user") ?: error("Supabase returned no user.")
+    private fun saveSession(context: Context, json: JSONObject): ReportSession {
+        val user = json.optJSONObject("user") ?: error("Sign-in returned no user.")
         val access = json.optString("access_token")
         val refresh = json.optString("refresh_token")
         val id = user.optString("id")
-        check(access.isNotBlank() && refresh.isNotBlank() && id.isNotBlank()) { "Anonymous sign-in response was incomplete." }
-        val expiry = json.optLong("expires_at", System.currentTimeMillis()/1000L + json.optLong("expires_in",3600L))
-        context.getSharedPreferences(SESSION_PREFS, Context.MODE_PRIVATE).edit()
-            .putString("access",access).putString("refresh",refresh).putString("user",id).putLong("expiry",expiry).apply()
-        return ChatSession(access,refresh,id,expiry)
+        check(access.isNotBlank() && refresh.isNotBlank() && id.isNotBlank()) { "Sign-in response was incomplete." }
+        val expiry = json.optLong("expires_at", System.currentTimeMillis() / 1000L + json.optLong("expires_in", 3600L))
+        context.getSharedPreferences(REPORT_SESSION_PREFS, Context.MODE_PRIVATE).edit()
+            .putString("access", access).putString("refresh", refresh).putString("user", id).putLong("expiry", expiry).apply()
+        return ReportSession(access, refresh, id, expiry)
     }
 
-    private fun session(context: Context): ChatSession {
-        val p = context.getSharedPreferences(SESSION_PREFS, Context.MODE_PRIVATE)
-        val access = p.getString("access",null)
-        val refresh = p.getString("refresh",null)
-        val user = p.getString("user",null)
-        val expiry = p.getLong("expiry",0L)
-        if (access != null && refresh != null && user != null && expiry > System.currentTimeMillis()/1000L + 60L)
-            return ChatSession(access,refresh,user,expiry)
+    private fun session(context: Context): ReportSession {
+        val prefs = context.getSharedPreferences(REPORT_SESSION_PREFS, Context.MODE_PRIVATE)
+        val access = prefs.getString("access", null)
+        val refresh = prefs.getString("refresh", null)
+        val user = prefs.getString("user", null)
+        val expiry = prefs.getLong("expiry", 0L)
+        if (access != null && refresh != null && user != null && expiry > System.currentTimeMillis() / 1000L + 60L) {
+            return ReportSession(access, refresh, user, expiry)
+        }
         if (refresh != null) {
             val renewed = runCatching {
-                JSONObject(request("/auth/v1/token?grant_type=refresh_token","POST",body=JSONObject().put("refresh_token",refresh)))
+                JSONObject(request("/auth/v1/token?grant_type=refresh_token", "POST", body = JSONObject().put("refresh_token", refresh)))
             }.getOrNull()
-            if (renewed != null) return save(context,renewed)
+            if (renewed != null) return saveSession(context, renewed)
         }
-        // Anonymous signup creates an authenticated Supabase user without an email/password.
-        return save(context,JSONObject(request("/auth/v1/signup","POST",body=JSONObject().put("data",JSONObject()))))
+        return saveSession(context, JSONObject(request("/auth/v1/signup", "POST", body = JSONObject().put("data", JSONObject()))))
     }
 
-    suspend fun load(context: Context): List<SupportMessage> = withContext(Dispatchers.IO) {
-        val s=session(context)
-        val rows=JSONArray(request("/rest/v1/support_messages?select=id,sender_role,message,created_at&user_id=eq."+s.userId+"&order=created_at.asc","GET",s.access))
-        buildList {
-            for (i in 0 until rows.length()) {
-                val r=rows.getJSONObject(i)
-                add(SupportMessage(r.optLong("id"),r.optString("sender_role"),r.optString("message"),r.optString("created_at")))
-            }
+    suspend fun submit(context: Context, category: String, details: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+        val session = session(context)
+        val reportBody = JSONObject()
+            .put("user_id", session.userId)
+            .put("reason", category)
+            .put("details", details)
+        val inserted = request("/rest/v1/reports?select=id", "POST", session.access, reportBody, "return=representation")
+        val reportId = runCatching { org.json.JSONArray(inserted).optJSONObject(0)?.optString("id").orEmpty() }.getOrDefault("")
+        val telegramText = buildString {
+            appendLine("Issue category: $category")
+            appendLine("User ID: ${session.userId}")
+            appendLine()
+            append(details)
         }
-    }
-
-    suspend fun send(context: Context, message: String) = withContext(Dispatchers.IO) {
-        val s=session(context)
-        val body=JSONObject().put("user_id",s.userId).put("sender_id",s.userId).put("sender_role","user").put("message",message)
-        request("/rest/v1/support_messages","POST",s.access,body)
+        val telegramBody = JSONObject().put("message", telegramText).put("report_id", reportId).put("user", session.userId)
+        request("/functions/v1/send-report-to-telegram", "POST", session.access, telegramBody)
+        true to reportId
     }
 }
 
+private data class IssueCategory(val label: String, val databaseValue: String)
+private val issueCategories = listOf(
+    IssueCategory("Video won't play", "broken_video"),
+    IssueCategory("Wrong episode or video", "wrong_episode"),
+    IssueCategory("Audio or subtitles", "audio_or_subtitle"),
+    IssueCategory("Inappropriate content", "inappropriate_content"),
+    IssueCategory("App bug or crash", "other"),
+    IssueCategory("Login or account problem", "other"),
+    IssueCategory("Rewards problem", "other"),
+    IssueCategory("Upload problem", "other"),
+    IssueCategory("Other", "other")
+)
+
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun SupportChatScreen(onBack: () -> Unit) {
-    val context=LocalContext.current
-    val scope=rememberCoroutineScope()
-    var messages by remember { mutableStateOf<List<SupportMessage>>(emptyList()) }
-    var draft by remember { mutableStateOf("") }
-    var loading by remember { mutableStateOf(true) }
+fun ReportIssueScreen(onBack: () -> Unit) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var category by remember { mutableStateOf(issueCategories.last()) }
+    var categoryExpanded by remember { mutableStateOf(false) }
+    var details by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
+    var success by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
 
-    suspend fun refresh() {
-        try { messages=ChatApi.load(context); errorText=null }
-        catch (e:Exception) { errorText=e.message ?: "Could not load messages." }
-        finally { loading=false }
-    }
-    LaunchedEffect(Unit) { refresh(); while(true) { delay(6000); refresh() } }
-
     Column(Modifier.fillMaxSize().background(Color(0xFF080A12))) {
-        Row(Modifier.fillMaxWidth().background(Color(0xFF171B2A)).padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
-            TextButton(onClick=onBack) { Text("‹ Back") }
+        Row(
+            Modifier.fillMaxWidth().background(Color(0xFF171B2A)).padding(horizontal = 8.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            IconButton(onClick = onBack) { Icon(Icons.Default.ArrowBack, contentDescription = "Back", tint = Color.White) }
             Column(Modifier.weight(1f)) {
-                Text("Report Chat to Admin",fontWeight=FontWeight.Bold,color=Color.White)
-                Text("Private support conversation",fontSize=10.sp,color=Color(0xFFA5ADC0))
+                Text("Report an Issue", color = Color.White, fontWeight = FontWeight.Bold, fontSize = 18.sp)
+                Text("Send a problem directly to the Apex admin", color = Color(0xFFA5ADC0), fontSize = 10.sp)
             }
-            TextButton(onClick={scope.launch { loading=true; refresh() }}) { Text("Refresh") }
         }
-        errorText?.let { Text(it,color=Color(0xFFFF9A9A),fontSize=11.sp,modifier=Modifier.padding(12.dp)) }
-        if (loading && messages.isEmpty()) {
-            Box(Modifier.weight(1f).fillMaxWidth(),contentAlignment=Alignment.Center) { CircularProgressIndicator(color=Color(0xFF9B78FF)) }
-        } else if (messages.isEmpty()) {
-            Box(Modifier.weight(1f).fillMaxWidth().padding(24.dp),contentAlignment=Alignment.Center) {
-                Text("No messages yet. Describe the issue and send it to the Apex admin team.",color=Color(0xFFA5ADC0),textAlign=TextAlign.Center)
+
+        Column(
+            Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(15.dp)
+        ) {
+            Row(
+                Modifier.fillMaxWidth().background(Color(0xFF171B2A), RoundedCornerShape(18.dp)).padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(Icons.Default.BugReport, contentDescription = null, tint = Color(0xFF9B78FF), modifier = Modifier.size(34.dp))
+                Spacer(Modifier.width(12.dp))
+                Column {
+                    Text("Help us fix the problem", color = Color.White, fontWeight = FontWeight.Bold)
+                    Text("Your report is saved and forwarded to our Telegram admin inbox.", color = Color(0xFFA5ADC0), fontSize = 11.sp)
+                }
             }
-        } else {
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(14.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
-                items(messages) { msg ->
-                    val mine=msg.senderRole=="user"
-                    Row(Modifier.fillMaxWidth(),horizontalArrangement=if(mine) Arrangement.End else Arrangement.Start) {
-                        Column(Modifier.widthIn(max=300.dp).clip(RoundedCornerShape(16.dp))
-                            .background(if(mine) Color(0xFF49336F) else Color(0xFF171B2A)).padding(12.dp)) {
-                            Text(if(mine) "You" else "Apex Admin",color=Color(0xFFE7C88A),fontSize=10.sp,fontWeight=FontWeight.Bold)
-                            Text(msg.message,color=Color.White,fontSize=13.sp)
-                            Text(msg.createdAt.replace("T"," ").take(16),color=Color(0xFFA5ADC0),fontSize=9.sp)
-                        }
+
+            Text("ISSUE CATEGORY", color = Color(0xFFE7C88A), fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.sp)
+            ExposedDropdownMenuBox(expanded = categoryExpanded, onExpandedChange = { categoryExpanded = !categoryExpanded }) {
+                OutlinedTextField(
+                    value = category.label,
+                    onValueChange = {},
+                    readOnly = true,
+                    modifier = Modifier.fillMaxWidth().menuAnchor(),
+                    trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = categoryExpanded) },
+                    shape = RoundedCornerShape(14.dp),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                        focusedBorderColor = Color(0xFF9B78FF), unfocusedBorderColor = Color(0xFF454052)
+                    )
+                )
+                ExposedDropdownMenu(expanded = categoryExpanded, onDismissRequest = { categoryExpanded = false }) {
+                    issueCategories.forEach { item ->
+                        DropdownMenuItem(text = { Text(item.label) }, onClick = {
+                            category = item
+                            categoryExpanded = false
+                        })
                     }
                 }
             }
+
+            Text("DESCRIBE THE PROBLEM", color = Color(0xFFE7C88A), fontWeight = FontWeight.Bold, fontSize = 10.sp, letterSpacing = 1.sp)
+            OutlinedTextField(
+                value = details,
+                onValueChange = { if (it.length <= 3500) details = it },
+                modifier = Modifier.fillMaxWidth().heightIn(min = 150.dp),
+                placeholder = { Text("What happened? What were you trying to do? Include any error message you saw.") },
+                minLines = 5,
+                maxLines = 9,
+                shape = RoundedCornerShape(14.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                    focusedBorderColor = Color(0xFF9B78FF), unfocusedBorderColor = Color(0xFF454052)
+                )
+            )
+            Text("${details.length}/3500 characters", color = Color(0xFFA5ADC0), fontSize = 10.sp)
+
+            errorText?.let { Text(it, color = Color(0xFFFF8D8D), fontSize = 12.sp) }
+            if (success) {
+                Text("Report submitted. The Apex admin has been notified through Telegram.", color = Color(0xFF8FE0B0), fontSize = 13.sp)
+            }
+            Text("Do not include passwords or payment details.", color = Color(0xFFA5ADC0), fontSize = 10.sp)
         }
-        Row(Modifier.fillMaxWidth().background(Color(0xFF171B2A)).padding(10.dp),verticalAlignment=Alignment.CenterVertically) {
-            OutlinedTextField(value=draft,onValueChange={if(it.length<=4000) draft=it},modifier=Modifier.weight(1f),
-                placeholder={Text("Write a message…")},maxLines=4,shape=RoundedCornerShape(14.dp))
-            Spacer(Modifier.width(8.dp))
-            Button(enabled=draft.isNotBlank()&&!sending,onClick={
-                val outgoing=draft.trim()
-                scope.launch {
-                    sending=true
-                    try { ChatApi.send(context,outgoing); draft=""; refresh() }
-                    catch(e:Exception) { errorText=e.message ?: "Message could not be sent." }
-                    finally { sending=false }
+
+        Button(
+            onClick = {
+                val description = details.trim()
+                if (description.isBlank()) {
+                    errorText = "Please describe the issue before submitting."
+                } else {
+                    sending = true
+                    errorText = null
+                    success = false
+                    scope.launch {
+                        try {
+                            ReportApi.submit(context, category.databaseValue, "Category: ${category.label}\n\n$description")
+                            success = true
+                            details = ""
+                        } catch (error: Exception) {
+                            errorText = error.message ?: "The report could not be submitted. Please try again."
+                        } finally {
+                            sending = false
+                        }
+                    }
                 }
-            },colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF9B78FF))) { Text(if(sending) "…" else "Send") }
+            },
+            enabled = !sending && details.isNotBlank(),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 14.dp).height(52.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF8055D9), disabledContainerColor = Color(0xFF343044)),
+            shape = RoundedCornerShape(14.dp)
+        ) {
+            if (sending) CircularProgressIndicator(modifier = Modifier.size(19.dp), color = Color.White, strokeWidth = 2.dp)
+            else Icon(Icons.Default.Send, contentDescription = null)
+            Spacer(Modifier.width(9.dp))
+            Text(if (sending) "SENDING REPORT..." else "SUBMIT REPORT", fontWeight = FontWeight.Bold, fontSize = 12.sp)
         }
     }
 }
