@@ -34,6 +34,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 
 private val Night = Color(0xFF080A12)
 private val Panel = Color(0xFF171B2A)
@@ -346,26 +349,148 @@ fun DramaDetails(drama: Drama, isSaved: Boolean, onSave: () -> Unit, onBack: () 
 
 @Composable
 fun ProfileScreen(savedCount: Int) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("apex_rewards", android.content.Context.MODE_PRIVATE) }
+    val today = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
+    var coins by remember { mutableIntStateOf(prefs.getInt("coins", 0)) }
+    var claimedDate by remember { mutableStateOf(prefs.getString("claimed_date", "") ?: "") }
+    var claimedMissions by remember {
+        mutableStateOf(
+            if (prefs.getString("mission_date", "") == today)
+                prefs.getStringSet("claimed_missions", emptySet())?.toSet() ?: emptySet()
+            else emptySet()
+        )
+    }
+    val checkedIn = claimedDate == today
+
+    fun award(amount: Int) {
+        coins += amount
+        prefs.edit().putInt("coins", coins).apply()
+    }
+
+    fun claimMission(id: String, amount: Int) {
+        if (!claimedMissions.contains(id)) {
+            val updated = claimedMissions + id
+            claimedMissions = updated
+            prefs.edit()
+                .putString("mission_date", today)
+                .putStringSet("claimed_missions", updated)
+                .apply()
+            award(amount)
+        }
+    }
+
     Column(Modifier.fillMaxSize()) {
         BrandHeader("Your Apex account")
-        Column(Modifier.fillMaxWidth().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(40.dp))
-            ApexMark(88.dp)
-            Text("Welcome to Apex", fontSize = 25.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 20.dp))
-            Text("Your personal drama universe.", color = Muted, fontSize = 13.sp, modifier = Modifier.padding(top = 7.dp))
-            Spacer(Modifier.height(30.dp))
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(20.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+        Column(
+            Modifier.fillMaxWidth().weight(1f).padding(horizontal = 18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Spacer(Modifier.height(16.dp))
+            ApexMark(72.dp)
+            Text("Welcome to Apex", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 12.dp))
+            Text("Your personal drama universe.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
+            Spacer(Modifier.height(18.dp))
+
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(18.dp),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
                 Column {
+                    Text("APEX COINS", color = Gold, fontSize = 9.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.Bold)
+                    Text(coins.toString(), fontSize = 27.sp, fontWeight = FontWeight.Black)
+                    Text("Non-redeemable points", color = Muted, fontSize = 9.sp)
+                }
+                Column(horizontalAlignment = Alignment.End) {
                     Text("SAVED SERIES", color = Muted, fontSize = 9.sp, letterSpacing = 1.3.sp)
                     Text(savedCount.toString(), fontSize = 25.sp, fontWeight = FontWeight.Bold)
                 }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("APP VERSION", color = Muted, fontSize = 9.sp, letterSpacing = 1.3.sp)
-                    Text("1.1", fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                }
             }
-            Text("APEX AI DRAMA", color = Violet, fontWeight = FontWeight.Bold, letterSpacing = 3.sp, modifier = Modifier.padding(top = 35.dp))
-            Text("Stories beyond expectation.", color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 7.dp))
+
+            Spacer(Modifier.height(17.dp))
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f)) {
+                    Text("Daily rewards", fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                    Text("Collect coins and complete simple missions", color = Muted, fontSize = 10.sp)
+                }
+                Text("REWARDS", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Gold.copy(alpha = .12f)).padding(horizontal = 10.dp, vertical = 7.dp))
+            }
+            Spacer(Modifier.height(10.dp))
+
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF49336F), Panel))).padding(14.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(Modifier.weight(1f)) {
+                    Text("DAILY CHECK-IN", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text(if (checkedIn) "Today's reward collected" else "Check in today and get 10 coins", fontSize = 13.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = 4.dp))
+                    Text("Come back tomorrow for another reward.", color = Muted, fontSize = 9.sp, modifier = Modifier.padding(top = 3.dp))
+                }
+                Button(
+                    onClick = {
+                        if (!checkedIn) {
+                            claimedDate = today
+                            prefs.edit().putString("claimed_date", today).apply()
+                            award(10)
+                        }
+                    },
+                    enabled = !checkedIn,
+                    colors = ButtonDefaults.buttonColors(containerColor = Violet, disabledContainerColor = Color(0xFF343044)),
+                    contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)
+                ) { Text(if (checkedIn) "CLAIMED" else "+10", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+            }
+
+            Spacer(Modifier.height(15.dp))
+            Text("Daily missions", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
+            Spacer(Modifier.height(8.dp))
+            RewardMission("Explore a drama", "Open any drama details", 5, "explore", claimedMissions.contains("explore")) {
+                claimMission("explore", 5)
+            }
+            Spacer(Modifier.height(7.dp))
+            RewardMission("Build your watchlist", "Save at least one series", 5, "watchlist",
+                claimedMissions.contains("watchlist"), enabled = savedCount > 0) {
+                claimMission("watchlist", 5)
+            }
+
+            Spacer(Modifier.height(13.dp))
+            Text("Coins are currently in-app points only. They cannot be exchanged for cash, GCash, or other money.",
+                color = Muted, fontSize = 9.sp, lineHeight = 13.sp, modifier = Modifier.fillMaxWidth())
+            Text("APEX AI DRAMA  •  Stories beyond expectation", color = Violet, fontSize = 9.sp,
+                fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.padding(top = 13.dp, bottom = 12.dp))
+        }
+    }
+}
+
+@Composable
+fun RewardMission(
+    title: String,
+    description: String,
+    reward: Int,
+    id: String,
+    claimed: Boolean,
+    enabled: Boolean = true,
+    onClaim: () -> Unit
+) {
+    Row(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(15.dp)).background(Panel).padding(12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Box(Modifier.size(36.dp).clip(CircleShape).background(Violet.copy(alpha = .18f)), contentAlignment = Alignment.Center) {
+            Text("✦", color = Gold, fontSize = 17.sp)
+        }
+        Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+            Text(title, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(description, color = Muted, fontSize = 9.sp, modifier = Modifier.padding(top = 3.dp))
+        }
+        Column(horizontalAlignment = Alignment.End) {
+            Text("+$reward", color = Gold, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text("COINS", color = Muted, fontSize = 8.sp)
+            TextButton(onClick = onClaim, enabled = enabled && !claimed, contentPadding = PaddingValues(horizontal = 4.dp, vertical = 0.dp)) {
+                Text(if (claimed) "CLAIMED" else if (enabled) "CLAIM" else "LOCKED", fontSize = 9.sp)
+            }
         }
     }
 }
