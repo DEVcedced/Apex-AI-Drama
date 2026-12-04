@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -420,7 +422,7 @@ fun ProfileScreen(savedCount: Int, onOpenSupportChat: () -> Unit) {
     Column(Modifier.fillMaxSize()) {
         BrandHeader("Your Apex account")
         Column(
-            Modifier.fillMaxWidth().weight(1f).padding(horizontal = 18.dp),
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Spacer(Modifier.height(16.dp))
@@ -490,6 +492,16 @@ fun ProfileScreen(savedCount: Int, onOpenSupportChat: () -> Unit) {
             RewardMission("Build your watchlist", "Save at least one series", 5, "watchlist",
                 claimedMissions.contains("watchlist"), enabled = savedCount > 0) {
                 claimMission("watchlist", 5)
+            }
+            Spacer(Modifier.height(7.dp))
+            RewardMission("Collection builder", "Save 3 or more series", 10, "collection",
+                claimedMissions.contains("collection"), enabled = savedCount >= 3) {
+                claimMission("collection", 10)
+            }
+            Spacer(Modifier.height(7.dp))
+            RewardMission("Daily check-in bonus", "Check in first to unlock this mission", 5, "checkin_bonus",
+                claimedMissions.contains("checkin_bonus"), enabled = checkedIn) {
+                claimMission("checkin_bonus", 5)
             }
 
             Spacer(Modifier.height(13.dp))
