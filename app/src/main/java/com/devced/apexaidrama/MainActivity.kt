@@ -78,12 +78,21 @@ class MainActivity : ComponentActivity() {
 
 @Composable
 fun ApexApp() {
+    val context = LocalContext.current
+    val watchlistPrefs = remember { context.getSharedPreferences("apex_watchlist", android.content.Context.MODE_PRIVATE) }
     var splash by remember { mutableStateOf(true) }
     var tab by remember { mutableStateOf("Home") }
     var reportIssue by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Drama?>(null) }
     var query by remember { mutableStateOf("") }
-    var saved by remember { mutableStateOf(setOf<String>()) }
+    var saved by remember {
+        mutableStateOf(watchlistPrefs.getStringSet("saved_titles", emptySet())?.toSet() ?: emptySet())
+    }
+    fun toggleSaved(title: String) {
+        val updated = if (saved.contains(title)) saved - title else saved + title
+        saved = updated
+        watchlistPrefs.edit().putStringSet("saved_titles", updated).apply()
+    }
     LaunchedEffect(Unit) { delay(1700); splash = false }
 
     MaterialTheme(colorScheme = darkColorScheme(background = Night, surface = Panel, primary = Violet, onBackground = Color.White, onSurface = Color.White)) {
@@ -92,7 +101,7 @@ fun ApexApp() {
                 splash -> PremiumSplash()
                 reportIssue -> ReportIssueScreen(onBack = { reportIssue = false })
                 selected != null -> DramaDetails(selected!!, saved.contains(selected!!.title),
-                    { saved = if (saved.contains(selected!!.title)) saved - selected!!.title else saved + selected!!.title },
+                    { toggleSaved(selected!!.title) },
                     { selected = null })
                 else -> Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f)) {
@@ -100,7 +109,7 @@ fun ApexApp() {
                             "Search" -> SearchScreen(query, { query = it }) { selected = it }
                             "Watchlist" -> WatchlistScreen(dramas.filter { saved.contains(it.title) }) { selected = it }
                             "Profile" -> ProfileScreen(saved.size, onOpenReportIssue = { reportIssue = true })
-                            else -> HomeScreen(saved = saved, onToggleSave = { title -> saved = if (saved.contains(title)) saved - title else saved + title }) { selected = it }
+                            else -> HomeScreen(saved = saved, onToggleSave = { title -> toggleSaved(title) }) { selected = it }
                         }
                     }
                     NavigationBar(containerColor = Panel, tonalElevation = 0.dp) {
