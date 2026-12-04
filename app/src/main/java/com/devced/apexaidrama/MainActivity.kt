@@ -153,70 +153,16 @@ fun ApexMark(size: androidx.compose.ui.unit.Dp = 54.dp) {
 @Composable
 fun PremiumSplash() {
     Box(
-        Modifier.fillMaxSize().background(
-            Brush.verticalGradient(
-                listOf(Color(0xFF101A35), Color(0xFF18254A), Color(0xFF0B1020))
-            )
-        ),
-        contentAlignment = Alignment.Center
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black)
     ) {
-        Box(
-            Modifier.fillMaxWidth().fillMaxHeight(.78f).align(Alignment.TopCenter)
-                .background(
-                    Brush.radialGradient(
-                        listOf(Color(0x996D5CE7), Color(0x443B82F6), Color.Transparent)
-                    )
-                )
+        Image(
+            painter = painterResource(id = R.drawable.apex_splash),
+            contentDescription = "Apex AI Drama premium splash screen",
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize()
         )
-        Box(
-            Modifier.fillMaxWidth().height(2.dp).align(Alignment.BottomCenter)
-                .background(
-                    Brush.horizontalGradient(
-                        listOf(Color.Transparent, Color(0xFF38D6C4), Color(0xFFF6C86A), Color.Transparent)
-                    )
-                )
-        )
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 28.dp)
-        ) {
-            Image(
-                painter = painterResource(id = R.drawable.ic_apex_logo),
-                contentDescription = "Apex AI Drama",
-                contentScale = ContentScale.Fit,
-                modifier = Modifier.size(286.dp)
-            )
-            Spacer(Modifier.height(20.dp))
-            Text(
-                "THE ULTIMATE DRAMA EXPERIENCE",
-                color = Color(0xFFF6C86A),
-                fontSize = 10.sp,
-                fontWeight = FontWeight.Bold,
-                letterSpacing = 2.sp
-            )
-            Spacer(Modifier.height(10.dp))
-            Text(
-                "WATCH  •  ENJOY  •  MORE",
-                color = Color(0xFFEAF0FF),
-                fontSize = 11.sp,
-                fontWeight = FontWeight.SemiBold,
-                letterSpacing = 2.sp
-            )
-            Spacer(Modifier.height(58.dp))
-            CircularProgressIndicator(
-                color = Color(0xFFF6C86A),
-                trackColor = Color(0xFF263B67),
-                strokeWidth = 3.dp,
-                modifier = Modifier.size(25.dp)
-            )
-            Spacer(Modifier.height(14.dp))
-            Text(
-                "POWERED BY AI",
-                color = Color(0xFFB7AD98),
-                fontSize = 9.sp,
-                letterSpacing = 2.sp
-            )
-        }
     }
 }
 
