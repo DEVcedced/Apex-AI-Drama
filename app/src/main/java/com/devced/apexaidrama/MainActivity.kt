@@ -417,22 +417,62 @@ fun PosterTile(drama: Drama, modifier: Modifier = Modifier) {
 
 @Composable
 fun SearchScreen(query: String, onQuery: (String) -> Unit, onSelect: (Drama) -> Unit) {
-    Column {
-        BrandHeader("Find your next story")
-        Text("Discover", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 20.dp))
-        OutlinedTextField(query, onQuery, modifier = Modifier.fillMaxWidth().padding(16.dp),
-            placeholder = { Text("Search titles and genres") }, singleLine = true, shape = RoundedCornerShape(16.dp))
-        DramaList(dramas.filter { it.title.contains(query, true) || it.genre.contains(query, true) }, onSelect)
+    Column(Modifier.fillMaxSize().background(Night)) {
+        BrandHeader("Curated for your next obsession")
+        Column(Modifier.padding(horizontal = 20.dp)) {
+            Text("Discover", fontSize = 30.sp, fontWeight = FontWeight.Black, letterSpacing = (-.6).sp)
+            Text("Stories worth staying up for.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp))
+            Spacer(Modifier.height(17.dp))
+            OutlinedTextField(
+                value = query, onValueChange = onQuery,
+                modifier = Modifier.fillMaxWidth(),
+                placeholder = { Text("Search dramas, titles or genres", color = Muted) },
+                leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search", tint = Violet) },
+                singleLine = true, shape = RoundedCornerShape(18.dp),
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedBorderColor = Violet, unfocusedBorderColor = Color(0xFF393047),
+                    focusedContainerColor = Panel, unfocusedContainerColor = Panel,
+                    focusedTextColor = Color.White, unfocusedTextColor = Color.White,
+                    cursorColor = Gold
+                )
+            )
+            Spacer(Modifier.height(17.dp))
+            Text(if (query.isBlank()) "HANDPICKED FOR YOU" else "SEARCH RESULTS",
+                color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
+            Text(if (query.isBlank()) "Explore the collection" else "Matches for “$query”",
+                fontSize = 18.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 5.dp, bottom = 8.dp))
+        }
+        val results = dramas.filter { it.title.contains(query, true) || it.genre.contains(query, true) || it.description.contains(query, true) }
+        if (results.isEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(36.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.Search, contentDescription = null, tint = Violet, modifier = Modifier.size(38.dp))
+                Text("No stories found", fontSize = 17.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 12.dp))
+                Text("Try another title or genre.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
+            }
+        } else DramaList(results, onSelect)
     }
 }
 
 @Composable
 fun WatchlistScreen(list: List<Drama>, onSelect: (Drama) -> Unit) {
-    Column {
-        BrandHeader("Your saved collection")
-        Text("My watchlist", fontSize = 28.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp))
-        if (list.isEmpty()) Text("Your collection is waiting. Save a series to keep it close.", color = Muted, modifier = Modifier.padding(22.dp))
-        else DramaList(list, onSelect)
+    Column(Modifier.fillMaxSize().background(Night)) {
+        BrandHeader("Your personal premiere shelf")
+        Column(Modifier.padding(horizontal = 20.dp)) {
+            Text("My watchlist", fontSize = 29.sp, fontWeight = FontWeight.Black)
+            Text("${list.size} saved ${if (list.size == 1) "series" else "series"}",
+                color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp, bottom = 14.dp))
+        }
+        if (list.isEmpty()) {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 28.dp, vertical = 46.dp)
+                .clip(RoundedCornerShape(26.dp)).background(Panel).padding(26.dp),
+                horizontalAlignment = Alignment.CenterHorizontally) {
+                Icon(Icons.Default.Bookmark, contentDescription = null, tint = Gold, modifier = Modifier.size(42.dp))
+                Text("Your next favorite starts here", fontSize = 17.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(top = 14.dp))
+                Text("Save a drama from the feed and it will be waiting here whenever you are ready.",
+                    color = Muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 7.dp))
+            }
+        } else DramaList(list, onSelect)
     }
 }
 
@@ -471,30 +511,84 @@ fun ApexVideoPlayer(videoUrl: String) {
 
 @Composable
 fun DramaDetails(drama: Drama, isSaved: Boolean, onSave: () -> Unit, onBack: () -> Unit) {
-    Column(Modifier.fillMaxSize()) {
-        Text("‹   BACK TO DISCOVER", color = Violet, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp,
-            modifier = Modifier.clickable { onBack() }.padding(20.dp))
-        if (drama.videoUrl != null) {
-            ApexVideoPlayer(drama.videoUrl)
-        } else {
-            Box(Modifier.fillMaxWidth().height(245.dp).padding(horizontal = 18.dp).clip(RoundedCornerShape(24.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF59417F), Color(0xFF20243A), Night))), contentAlignment = Alignment.Center) {
-                ApexMark(84.dp)
-            }
+    Column(Modifier.fillMaxSize().background(Night)) {
+        Row(
+            Modifier.fillMaxWidth().background(Night).clickable { onBack() }.padding(horizontal = 20.dp, vertical = 15.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("‹", color = Gold, fontSize = 27.sp, fontWeight = FontWeight.Light)
+            Text("  BACK TO APEX", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Spacer(Modifier.weight(1f))
+            ApexMark(30.dp)
         }
-        Column(Modifier.padding(22.dp)) {
-            Text(drama.tag, color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-            Text(drama.title, fontSize = 29.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 7.dp))
-            Text("${drama.genre}  •  ${drama.episodes} episodes", color = Violet, fontSize = 12.sp, modifier = Modifier.padding(top = 8.dp))
-            Text(drama.description, color = Muted, fontSize = 14.sp, lineHeight = 22.sp, modifier = Modifier.padding(top = 20.dp))
-            Spacer(Modifier.height(25.dp))
-            Button(onClick = onSave, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(16.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Violet)) {
-                Icon(Icons.Default.Bookmark, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text(if (isSaved) "SAVED — REMOVE FROM WATCHLIST" else "ADD TO MY WATCHLIST", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+            Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(330.dp)
+                .clip(RoundedCornerShape(26.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF4B2C70), Color(0xFF20162F), Color(0xFF090711))))) {
+                if (drama.videoUrl != null) ApexVideoPlayer(drama.videoUrl)
+                else {
+                    Box(Modifier.fillMaxSize().background(Brush.radialGradient(
+                        listOf(Color(0x995E3C91), Color(0x442B1946), Color.Transparent)
+                    )), contentAlignment = Alignment.Center) {
+                        PosterTile(drama, Modifier.fillMaxSize())
+                        Box(Modifier.align(Alignment.Center).size(76.dp).clip(CircleShape)
+                            .background(Color(0xCC0A0712)).border(1.dp, Gold.copy(alpha = .7f), CircleShape),
+                            contentAlignment = Alignment.Center) {
+                            Text("▶", color = Gold, fontSize = 27.sp)
+                        }
+                    }
+                }
+                Text("APEX ORIGINAL", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Black,
+                    letterSpacing = 1.8.sp, modifier = Modifier.align(Alignment.TopStart).padding(16.dp)
+                        .clip(RoundedCornerShape(30.dp)).background(Color(0xCC0A0712)).padding(horizontal = 11.dp, vertical = 7.dp))
             }
-            Text(if (drama.videoUrl == null) "VIDEO NOT UPLOADED YET • Add its Supabase Storage public URL to this drama entry to enable playback." else "Now playing from Apex video storage.", color = Muted, fontSize = 10.sp, modifier = Modifier.padding(top = 18.dp))
+            Column(Modifier.padding(horizontal = 21.dp, vertical = 21.dp)) {
+                Text(drama.tag, color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
+                Text(drama.title, fontSize = 30.sp, lineHeight = 35.sp, fontWeight = FontWeight.Black,
+                    modifier = Modifier.padding(top = 7.dp))
+                Text("${drama.genre}   •   ${drama.episodes} episodes   •   HD",
+                    color = Violet, fontSize = 11.sp, fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(top = 9.dp))
+                Spacer(Modifier.height(17.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("Apex Pick", "Full story", "Premium feel").forEach { label ->
+                        Text(label, color = Color(0xFFE4D8F7), fontSize = 9.sp,
+                            modifier = Modifier.clip(RoundedCornerShape(30.dp)).background(Panel)
+                                .padding(horizontal = 11.dp, vertical = 8.dp))
+                    }
+                }
+                Text("ABOUT THIS SERIES", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.6.sp, modifier = Modifier.padding(top = 24.dp))
+                Text(drama.description, color = Color(0xFFC5BDCF), fontSize = 13.sp, lineHeight = 21.sp,
+                    modifier = Modifier.padding(top = 8.dp))
+                Spacer(Modifier.height(22.dp))
+                Button(onClick = onSave, modifier = Modifier.fillMaxWidth().height(54.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = if (isSaved) Panel else Violet,
+                        contentColor = Color.White)) {
+                    Icon(Icons.Default.Bookmark, contentDescription = null)
+                    Spacer(Modifier.width(9.dp))
+                    Text(if (isSaved) "SAVED TO YOUR WATCHLIST" else "ADD TO WATCHLIST",
+                        fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = .5.sp)
+                }
+                Spacer(Modifier.height(15.dp))
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).padding(15.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("YOUR NEXT EPISODE", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text(if (drama.videoUrl == null) "Coming soon to Apex" else "Ready to watch",
+                            color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(top = 5.dp))
+                    }
+                    Text(if (drama.videoUrl == null) "NOT AVAILABLE" else "PLAY NOW",
+                        color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                }
+                if (drama.videoUrl == null) {
+                    Text("This title does not have a video source yet. Episodes will appear here when they are published.",
+                        color = Muted, fontSize = 10.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 12.dp))
+                }
+                Spacer(Modifier.height(30.dp))
+            }
         }
     }
 }
