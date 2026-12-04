@@ -51,11 +51,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val Night = Color(0xFF111315)
-private val Panel = Color(0xFF1D2022)
-private val Violet = Color(0xFFD2B77A)
-private val Gold = Color(0xFFE0C58A)
-private val Muted = Color(0xFFA8A49A)
+private val Night = Color(0xFF0B1020)
+private val Panel = Color(0xFF151D31)
+private val Violet = Color(0xFFA78BFA)
+private val Gold = Color(0xFFF6C86A)
+private val Muted = Color(0xFFAAB4C8)
 
 data class Drama(val title: String, val genre: String, val episodes: Int, val description: String, val tag: String, val videoUrl: String? = null)
 private val dramas = listOf(
@@ -154,7 +154,7 @@ fun PremiumSplash() {
     Box(
         Modifier.fillMaxSize().background(
             Brush.verticalGradient(
-                listOf(Color(0xFF111315), Color(0xFF191A1B), Color(0xFF0D0F10))
+                listOf(Color(0xFF101A35), Color(0xFF18254A), Color(0xFF0B1020))
             )
         ),
         contentAlignment = Alignment.Center
@@ -163,7 +163,7 @@ fun PremiumSplash() {
             Modifier.fillMaxWidth().fillMaxHeight(.78f).align(Alignment.TopCenter)
                 .background(
                     Brush.radialGradient(
-                        listOf(Color(0x997A6743), Color(0x444A3B25), Color.Transparent)
+                        listOf(Color(0x996D5CE7), Color(0x443B82F6), Color.Transparent)
                     )
                 )
         )
@@ -171,7 +171,7 @@ fun PremiumSplash() {
             Modifier.fillMaxWidth().height(2.dp).align(Alignment.BottomCenter)
                 .background(
                     Brush.horizontalGradient(
-                        listOf(Color.Transparent, Color(0xFFB99A5E), Color(0xFFE0C58A), Color.Transparent)
+                        listOf(Color.Transparent, Color(0xFF38D6C4), Color(0xFFF6C86A), Color.Transparent)
                     )
                 )
         )
@@ -188,7 +188,7 @@ fun PremiumSplash() {
             Spacer(Modifier.height(20.dp))
             Text(
                 "THE ULTIMATE DRAMA EXPERIENCE",
-                color = Color(0xFFE0C58A),
+                color = Color(0xFFF6C86A),
                 fontSize = 10.sp,
                 fontWeight = FontWeight.Bold,
                 letterSpacing = 2.sp
@@ -196,15 +196,15 @@ fun PremiumSplash() {
             Spacer(Modifier.height(10.dp))
             Text(
                 "WATCH  •  ENJOY  •  MORE",
-                color = Color(0xFFE6E0D4),
+                color = Color(0xFFEAF0FF),
                 fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 letterSpacing = 2.sp
             )
             Spacer(Modifier.height(58.dp))
             CircularProgressIndicator(
-                color = Color(0xFFE0C58A),
-                trackColor = Color(0xFF51452F),
+                color = Color(0xFFF6C86A),
+                trackColor = Color(0xFF263B67),
                 strokeWidth = 3.dp,
                 modifier = Modifier.size(25.dp)
             )
@@ -257,7 +257,7 @@ fun TikTokDramaPage(
     val context = LocalContext.current
     var liked by remember(drama.title) { mutableStateOf(false) }
     Box(
-        Modifier.fillMaxSize().background(            Brush.linearGradient(listOf(Color(0xFF343330), Color(0xFF111315), Color(0xFF202224), Color(0xFF181A1C)))
+        Modifier.fillMaxSize().background(            Brush.linearGradient(listOf(Color(0xFF263B67), Color(0xFF0B1020), Color(0xFF182B49), Color(0xFF111B30)))
         )
     ) {
         Box(Modifier.fillMaxWidth().fillMaxHeight(.72f)
@@ -294,7 +294,7 @@ fun TikTokDramaPage(
                     liked = !liked
                 }, contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Favorite, contentDescription = "Like",
-                        tint = if (liked) Color(0xFFFF5577) else Color.White, modifier = Modifier.size(25.dp))
+                        tint = if (liked) Color(0xFFFF6B8A) else Color.White, modifier = Modifier.size(25.dp))
                 }
                 Text(if (liked) "Liked" else "Like", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
@@ -332,12 +332,12 @@ fun TikTokDramaPage(
 @Composable
 fun FeaturedCard(drama: Drama, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-        .background(Brush.linearGradient(listOf(Color(0xFF343330), Color(0xFF292A2A), Panel)))
+        .background(Brush.linearGradient(listOf(Color(0xFF263B67), Color(0xFF26304F), Color(0xFF172B3D), Panel)))
         .clickable { onClick() }.padding(20.dp)) {
         Text("✦  ${drama.tag}     •     APEX ORIGINAL", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         Spacer(Modifier.height(42.dp))
         Text(drama.title, fontSize = 27.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-        Text(drama.genre, color = Color(0xFFD9D0BD), fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
+        Text(drama.genre, color = Color(0xFFD7E2F5), fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
         Text(drama.description, color = Color.White.copy(alpha = .75f), fontSize = 12.sp, lineHeight = 18.sp,
             maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 12.dp))
         Spacer(Modifier.height(18.dp))
@@ -370,14 +370,14 @@ fun TrendingCard(rank: Int, drama: Drama, onClick: () -> Unit) {
 fun PosterTile(drama: Drama, modifier: Modifier = Modifier) {
     BoxWithConstraints(
         modifier.clip(RoundedCornerShape(14.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF51452F), Color(0xFF292827), Color(0xFF242526))))
+            .background(Brush.linearGradient(listOf(Color(0xFF263B67), Color(0xFF4A2F68), Color(0xFF14505A))))
     ) {
         val hero = maxWidth > 120.dp
         Box(
             Modifier.fillMaxWidth(.82f).aspectRatio(1f).align(Alignment.TopEnd)
                 .offset(x = maxWidth * .19f, y = -maxWidth * .10f)
                 .clip(CircleShape)
-                .background(Brush.radialGradient(listOf(Color(0x99D7B5FF), Color(0x553F236B), Color.Transparent)))
+                .background(Brush.radialGradient(listOf(Color(0x9959D9FF), Color(0x553C48C9), Color.Transparent)))
         )
         Box(
             Modifier.fillMaxWidth(1f).height(2.dp).align(Alignment.Center)
@@ -392,7 +392,7 @@ fun PosterTile(drama: Drama, modifier: Modifier = Modifier) {
         if (hero) {
             Column(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth().background(
-                    Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE111315)))
+                    Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE0B1020)))
                 ).padding(15.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -429,7 +429,7 @@ fun SearchScreen(query: String, onQuery: (String) -> Unit, onSelect: (Drama) -> 
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = "Search", tint = Violet) },
                 singleLine = true, shape = RoundedCornerShape(18.dp),
                 colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Violet, unfocusedBorderColor = Color(0xFF2B2B29),
+                    focusedBorderColor = Violet, unfocusedBorderColor = Color(0xFF33415D),
                     focusedContainerColor = Panel, unfocusedContainerColor = Panel,
                     focusedTextColor = Color.White, unfocusedTextColor = Color.White,
                     cursorColor = Gold
@@ -523,15 +523,15 @@ fun DramaDetails(drama: Drama, isSaved: Boolean, onSave: () -> Unit, onBack: () 
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(330.dp)
                 .clip(RoundedCornerShape(26.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF51452F), Color(0xFF191A1B), Color(0xFF0B0D0E))))) {
+                .background(Brush.linearGradient(listOf(Color(0xFF263B67), Color(0xFF17233A), Color(0xFF080D19))))) {
                 if (drama.videoUrl != null) ApexVideoPlayer(drama.videoUrl)
                 else {
                     Box(Modifier.fillMaxSize().background(Brush.radialGradient(
-                        listOf(Color(0x996E5A37), Color(0x443D3324), Color.Transparent)
+                        listOf(Color(0x996B5CE7), Color(0x4440B8A8), Color.Transparent)
                     )), contentAlignment = Alignment.Center) {
                         PosterTile(drama, Modifier.fillMaxSize())
                         Box(Modifier.align(Alignment.Center).size(76.dp).clip(CircleShape)
-                            .background(Color(0xCC0A0712)).border(1.dp, Gold.copy(alpha = .7f), CircleShape),
+                            .background(Color(0xDD0B1020)).border(1.dp, Gold.copy(alpha = .7f), CircleShape),
                             contentAlignment = Alignment.Center) {
                             Text("▶", color = Gold, fontSize = 27.sp)
                         }
@@ -539,7 +539,7 @@ fun DramaDetails(drama: Drama, isSaved: Boolean, onSave: () -> Unit, onBack: () 
                 }
                 Text("APEX ORIGINAL", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Black,
                     letterSpacing = 1.8.sp, modifier = Modifier.align(Alignment.TopStart).padding(16.dp)
-                        .clip(RoundedCornerShape(30.dp)).background(Color(0xCC0A0712)).padding(horizontal = 11.dp, vertical = 7.dp))
+                        .clip(RoundedCornerShape(30.dp)).background(Color(0xDD0B1020)).padding(horizontal = 11.dp, vertical = 7.dp))
             }
             Column(Modifier.padding(horizontal = 21.dp, vertical = 21.dp)) {
                 Text(drama.tag, color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.8.sp)
@@ -551,14 +551,14 @@ fun DramaDetails(drama: Drama, isSaved: Boolean, onSave: () -> Unit, onBack: () 
                 Spacer(Modifier.height(17.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("Apex Pick", "Full story", "Premium feel").forEach { label ->
-                        Text(label, color = Color(0xFFE6E0D4), fontSize = 9.sp,
+                        Text(label, color = Color(0xFFEAF0FF), fontSize = 9.sp,
                             modifier = Modifier.clip(RoundedCornerShape(30.dp)).background(Panel)
                                 .padding(horizontal = 11.dp, vertical = 8.dp))
                     }
                 }
                 Text("ABOUT THIS SERIES", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold,
                     letterSpacing = 1.6.sp, modifier = Modifier.padding(top = 24.dp))
-                Text(drama.description, color = Color(0xFFB9B3A7), fontSize = 13.sp, lineHeight = 21.sp,
+                Text(drama.description, color = Color(0xFFB5C2D8), fontSize = 13.sp, lineHeight = 21.sp,
                     modifier = Modifier.padding(top = 8.dp))
                 Spacer(Modifier.height(22.dp))
                 Button(onClick = onSave, modifier = Modifier.fillMaxWidth().height(54.dp),
@@ -665,7 +665,7 @@ fun ProfileScreen(savedCount: Int, hasExploredDrama: Boolean, onOpenReportIssue:
 
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF343330), Panel))).padding(14.dp),
+                    .background(Brush.linearGradient(listOf(Color(0xFF263B67), Panel))).padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
@@ -683,7 +683,7 @@ fun ProfileScreen(savedCount: Int, hasExploredDrama: Boolean, onOpenReportIssue:
                         }
                     },
                     enabled = !checkedIn,
-                    colors = ButtonDefaults.buttonColors(containerColor = Violet, disabledContainerColor = Color(0xFF292B2D)),
+                    colors = ButtonDefaults.buttonColors(containerColor = Violet, disabledContainerColor = Color(0xFF1A2944)),
                     contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)
                 ) { Text(if (checkedIn) "CLAIMED" else "+10", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
             }
