@@ -48,11 +48,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val Night = Color(0xFF080A12)
-private val Panel = Color(0xFF171B2A)
-private val Violet = Color(0xFF9B78FF)
-private val Gold = Color(0xFFE7C88A)
-private val Muted = Color(0xFFA5ADC0)
+private val Night = Color(0xFF080610)
+private val Panel = Color(0xFF171222)
+private val Violet = Color(0xFFAA8BFF)
+private val Gold = Color(0xFFE8C987)
+private val Muted = Color(0xFFAAA3BA)
 
 data class Drama(val title: String, val genre: String, val episodes: Int, val description: String, val tag: String, val videoUrl: String? = null)
 private val dramas = listOf(
@@ -206,7 +206,6 @@ fun TikTokDramaPage(
 ) {
     val context = LocalContext.current
     var liked by remember(drama.title) { mutableStateOf(false) }
-    var likes by remember(drama.title) { mutableIntStateOf(1280 + index * 347) }
     Box(
         Modifier.fillMaxSize().background(
             Brush.linearGradient(listOf(Color(0xFF49336F), Color(0xFF17152B), Color(0xFF080A12), Color(0xFF241B3B)))
@@ -222,12 +221,8 @@ fun TikTokDramaPage(
             fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
             modifier = Modifier.align(Alignment.TopCenter).padding(top = 25.dp))
         Column(Modifier.align(Alignment.Center).padding(horizontal = 46.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.size(190.dp).clip(RoundedCornerShape(34.dp))
-                .background(Brush.linearGradient(listOf(Violet, Color(0xFF30234C), Color(0xFF111522)))),
-                contentAlignment = Alignment.Center) {
-                Text(drama.title.take(1), color = Color.White, fontSize = 108.sp, fontWeight = FontWeight.Black)
-                Text(drama.tag, color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp))
+            Box(Modifier.size(190.dp).clip(RoundedCornerShape(30.dp))) {
+                PosterTile(drama, Modifier.fillMaxSize())
             }
             Text("PREVIEW • VIDEO SOURCE NOT CONNECTED", color = Muted, fontSize = 8.sp,
                 letterSpacing = 1.sp, modifier = Modifier.padding(top = 13.dp))
@@ -247,13 +242,11 @@ fun TikTokDramaPage(
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(48.dp).clip(CircleShape).background(Panel.copy(alpha = .88f)).clickable {
                     liked = !liked
-                    likes += if (liked) 1 else -1
                 }, contentAlignment = Alignment.Center) {
                     Icon(Icons.Default.Favorite, contentDescription = "Like",
                         tint = if (liked) Color(0xFFFF5577) else Color.White, modifier = Modifier.size(25.dp))
                 }
-                Text(if (likes >= 1000) String.format("%.1fK", likes / 1000f) else likes.toString(),
-                    color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text(if (liked) "Liked" else "Like", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Box(Modifier.size(48.dp).clip(CircleShape).background(Panel.copy(alpha = .88f)).clickable { onSelect() },
@@ -325,10 +318,49 @@ fun TrendingCard(rank: Int, drama: Drama, onClick: () -> Unit) {
 
 @Composable
 fun PosterTile(drama: Drama, modifier: Modifier = Modifier) {
-    Box(modifier.clip(RoundedCornerShape(12.dp)).background(Brush.linearGradient(listOf(Violet.copy(alpha = .85f), Color(0xFF27243D), Color(0xFF111522)))),
-        contentAlignment = Alignment.Center) {
-        Text(drama.title.take(1), color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Black)
-        Box(Modifier.align(Alignment.BottomEnd).padding(6.dp).size(6.dp).clip(CircleShape).background(Gold))
+    BoxWithConstraints(
+        modifier.clip(RoundedCornerShape(14.dp))
+            .background(Brush.linearGradient(listOf(Color(0xFF4A2C72), Color(0xFF21172F), Color(0xFF0B0A14))))
+    ) {
+        val hero = maxWidth > 120.dp
+        Box(
+            Modifier.fillMaxWidth(.82f).aspectRatio(1f).align(Alignment.TopEnd)
+                .offset(x = maxWidth * .19f, y = -maxWidth * .10f)
+                .clip(CircleShape)
+                .background(Brush.radialGradient(listOf(Color(0x99D7B5FF), Color(0x553F236B), Color.Transparent)))
+        )
+        Box(
+            Modifier.fillMaxWidth(1.35f).height(2.dp).align(Alignment.Center)
+                .rotate(-42f)
+                .background(Brush.horizontalGradient(listOf(Color.Transparent, Gold.copy(alpha = .7f), Violet.copy(alpha = .5f), Color.Transparent)))
+        )
+        Box(
+            Modifier.fillMaxWidth(.68f).height(1.dp).align(Alignment.Center)
+                .rotate(42f)
+                .background(Brush.horizontalGradient(listOf(Color.Transparent, Color.White.copy(alpha = .28f), Color.Transparent)))
+        )
+        if (hero) {
+            Column(
+                Modifier.align(Alignment.BottomStart).fillMaxWidth().background(
+                    Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE080610)))
+                ).padding(15.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Text("APEX ORIGINAL  •  ${drama.tag}", color = Gold, fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold, letterSpacing = 1.sp, maxLines = 1)
+                Text(drama.title, color = Color.White, fontSize = 17.sp,
+                    fontWeight = FontWeight.Black, lineHeight = 19.sp, maxLines = 2,
+                    overflow = TextOverflow.Ellipsis)
+                Text(drama.genre.uppercase(), color = Color.White.copy(alpha = .72f),
+                    fontSize = 7.sp, letterSpacing = 1.sp, maxLines = 1)
+            }
+        } else {
+            Text(drama.title.take(1), color = Color.White.copy(alpha = .96f),
+                fontSize = 29.sp, fontWeight = FontWeight.Black,
+                modifier = Modifier.align(Alignment.Center))
+            Box(Modifier.align(Alignment.BottomEnd).padding(6.dp).size(6.dp)
+                .clip(CircleShape).background(Gold))
+        }
     }
 }
 
