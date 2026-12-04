@@ -34,6 +34,8 @@ import android.content.Intent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.foundation.border
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -116,41 +118,52 @@ fun ApexApp() {
 fun ApexMark(size: androidx.compose.ui.unit.Dp = 54.dp) {
     Box(
         Modifier.size(size).clip(RoundedCornerShape(size / 3))
-            .background(Brush.linearGradient(listOf(Color(0xFF170B35), Color(0xFF5122A8), Color(0xFF10091F)))),
+            .background(Brush.radialGradient(listOf(Color(0xFF5422A8), Color(0xFF21103F), Color(0xFF080511))))
+            .border(1.5.dp, Gold.copy(alpha = .9f), RoundedCornerShape(size / 3)),
         contentAlignment = Alignment.Center
     ) {
-        Text("A", color = Color(0xFFFFD66B), fontSize = (size.value * .62f).sp,
+        Box(Modifier.size(size * .83f).rotate(-24f)
+            .border((size.value * .035f).dp, Gold, CircleShape))
+        Text("A", color = Color(0xFFFFD66B), fontSize = (size.value * .65f).sp,
             fontWeight = FontWeight.Black)
-        Text("♛", color = Color(0xFFFFD66B), fontSize = (size.value * .28f).sp,
-            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-size * .08f)))
-        Box(Modifier.align(Alignment.BottomEnd).padding(size / 8).size(size / 7)
-            .clip(CircleShape).background(Color(0xFFB44DFF)))
+        Text("♛", color = Color(0xFFFFE39A), fontSize = (size.value * .30f).sp,
+            modifier = Modifier.align(Alignment.TopCenter).offset(y = (-size * .075f)))
+        Text("▶", color = Color(0xFF180A2C), fontSize = (size.value * .16f).sp,
+            modifier = Modifier.align(Alignment.Center).offset(y = size * .16f))
+        Box(Modifier.align(Alignment.BottomEnd).padding(size / 8).size(size / 8)
+            .clip(CircleShape).background(Color(0xFFCE7BFF)))
     }
 }
 
 @Composable
 fun PremiumSplash() {
     Box(Modifier.fillMaxSize().background(
-        Brush.verticalGradient(listOf(Color(0xFF2B1055), Color(0xFF10091F), Color(0xFF05030D)))),
+        Brush.verticalGradient(listOf(Color(0xFF321064), Color(0xFF160928), Color(0xFF05030D)))),
         contentAlignment = Alignment.Center) {
-        Box(Modifier.fillMaxWidth().fillMaxHeight(.42f).align(Alignment.TopCenter)
-            .background(Brush.radialGradient(listOf(Color(0x665E20B8), Color.Transparent))))
+        Box(Modifier.fillMaxWidth().fillMaxHeight(.62f).align(Alignment.TopCenter)
+            .background(Brush.radialGradient(listOf(Color(0x885F20C8), Color(0x222A0B55), Color.Transparent))))
+        Box(Modifier.fillMaxWidth().height(2.dp).align(Alignment.BottomCenter)
+            .background(Brush.horizontalGradient(listOf(Color.Transparent, Gold, Color(0xFFB44DFF), Color.Transparent))))
         Column(horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier.padding(horizontal = 28.dp)) {
-            ApexMark(124.dp)
-            Spacer(Modifier.height(25.dp))
-            Text("APEX", fontSize = 36.sp, fontWeight = FontWeight.Black,
-                letterSpacing = 7.sp, color = Color(0xFFFFD66B))
-            Text("AI DRAMA", color = Color(0xFFC58AFF), fontSize = 17.sp,
+            Box(contentAlignment = Alignment.Center) {
+                Box(Modifier.size(158.dp).rotate(-24f).border(1.dp, Gold.copy(alpha = .45f), CircleShape))
+                Box(Modifier.size(144.dp).rotate(24f).border(1.dp, Color(0xFFB44DFF).copy(alpha = .5f), CircleShape))
+                ApexMark(124.dp)
+            }
+            Spacer(Modifier.height(27.dp))
+            Text("APEX", fontSize = 39.sp, fontWeight = FontWeight.Black,
+                letterSpacing = 8.sp, color = Color(0xFFFFD66B))
+            Text("AI DRAMA", color = Color(0xFFE0B7FF), fontSize = 18.sp,
                 fontWeight = FontWeight.ExtraBold, letterSpacing = 5.sp)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(14.dp))
             Text("WATCH  •  ENJOY  •  EARN", color = Color(0xFFFFD66B),
-                fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
-            Spacer(Modifier.height(54.dp))
-            CircularProgressIndicator(color = Color(0xFFB44DFF), strokeWidth = 3.dp,
-                modifier = Modifier.size(27.dp))
+                fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.2.sp)
+            Spacer(Modifier.height(58.dp))
+            CircularProgressIndicator(color = Color(0xFFCE7BFF), strokeWidth = 3.dp,
+                modifier = Modifier.size(28.dp))
             Spacer(Modifier.height(18.dp))
-            Text("YOUR ULTIMATE AI DRAMA EXPERIENCE", color = Color(0xFFD8C9F4),
+            Text("YOUR ULTIMATE AI DRAMA EXPERIENCE", color = Color(0xFFE1D2F7),
                 fontSize = 9.sp, letterSpacing = 1.5.sp)
         }
     }
