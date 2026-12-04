@@ -6,17 +6,24 @@ import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.VerticalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.Favorite
+import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.platform.LocalContext
+import android.content.Intent
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,7 +81,7 @@ fun ApexApp() {
                             "Search" -> SearchScreen(query, { query = it }) { selected = it }
                             "Watchlist" -> WatchlistScreen(dramas.filter { saved.contains(it.title) }) { selected = it }
                             "Profile" -> ProfileScreen(saved.size)
-                            else -> HomeScreen { selected = it }
+                            else -> HomeScreen(saved = saved, onToggleSave = { title -> saved = if (saved.contains(title)) saved - title else saved + title }) { selected = it }
                         }
                     }
                     NavigationBar(containerColor = Panel, tonalElevation = 0.dp) {
@@ -134,23 +141,106 @@ fun BrandHeader(subtitle: String) {
 }
 
 @Composable
-fun HomeScreen(onSelect: (Drama) -> Unit) {
-    LazyColumn(contentPadding = PaddingValues(bottom = 24.dp)) {
-        item {
-            BrandHeader("Your drama universe")
-            Column(Modifier.padding(horizontal = 20.dp)) {
-                Text("A WORLD OF", color = Muted, fontSize = 11.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
-                Text("Stories that stay.", fontSize = 31.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = (-1).sp)
-                Spacer(Modifier.height(18.dp))
-                FeaturedCard(dramas.first()) { onSelect(dramas.first()) }
-                Spacer(Modifier.height(27.dp))
-                Text("Trending now", fontSize = 21.sp, fontWeight = FontWeight.Bold)
-                Text("What everyone is watching", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 4.dp, bottom = 10.dp))
+fun HomeScreen(saved: Set<String>, onToggleSave: (String) -> Unit, onSelect: (Drama) -> Unit) {
+    val pagerState = rememberPagerState(pageCount = { dramas.size })
+    VerticalPager(state = pagerState, modifier = Modifier.fillMaxSize(), pageSpacing = 0.dp) { page ->
+        TikTokDramaPage(
+            drama = dramas[page],
+            index = page,
+            isSaved = saved.contains(dramas[page].title),
+            onToggleSave = { onToggleSave(dramas[page].title) },
+            onSelect = { onSelect(dramas[page]) }
+        )
+    }
+}
+
+@Composable
+fun TikTokDramaPage(
+    drama: Drama,
+    index: Int,
+    isSaved: Boolean,
+    onToggleSave: () -> Unit,
+    onSelect: () -> Unit
+) {
+    val context = LocalContext.current
+    var liked by remember(drama.title) { mutableStateOf(false) }
+    var likes by remember(drama.title) { mutableIntStateOf(1280 + index * 347) }
+    Box(
+        Modifier.fillMaxSize().background(
+            Brush.linearGradient(listOf(Color(0xFF49336F), Color(0xFF17152B), Color(0xFF080A12), Color(0xFF241B3B)))
+        )
+    ) {
+        Box(Modifier.fillMaxWidth().fillMaxHeight(.72f)
+            .background(Brush.verticalGradient(listOf(Color(0xFF8D6CCB).copy(alpha = .30f), Color.Transparent, Night))))
+        Column(Modifier.align(Alignment.TopStart).padding(start = 18.dp, top = 18.dp)) {
+            Text("APEX", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.Black, letterSpacing = 4.sp)
+            Text("DRAMA FEED", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp)
+        }
+        Text("FOR YOU     |     FOLLOWING", color = Color.White.copy(alpha = .82f), fontSize = 10.sp,
+            fontWeight = FontWeight.Bold, letterSpacing = 1.sp,
+            modifier = Modifier.align(Alignment.TopCenter).padding(top = 25.dp))
+        Column(Modifier.align(Alignment.Center).padding(horizontal = 46.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.size(190.dp).clip(RoundedCornerShape(34.dp))
+                .background(Brush.linearGradient(listOf(Violet, Color(0xFF30234C), Color(0xFF111522)))),
+                contentAlignment = Alignment.Center) {
+                Text(drama.title.take(1), color = Color.White, fontSize = 108.sp, fontWeight = FontWeight.Black)
+                Text(drama.tag, color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 18.dp))
+            }
+            Text("PREVIEW • VIDEO SOURCE NOT CONNECTED", color = Muted, fontSize = 8.sp,
+                letterSpacing = 1.sp, modifier = Modifier.padding(top = 13.dp))
+        }
+        Column(Modifier.align(Alignment.BottomStart).fillMaxWidth(.78f).padding(start = 18.dp, end = 8.dp, bottom = 24.dp)) {
+            Text("@apexdrama_official", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(drama.title, color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 7.dp))
+            Text(drama.genre + "  •  " + drama.episodes + " episodes", color = Color.White.copy(alpha = .78f),
+                fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+            Text(drama.description, color = Color.White.copy(alpha = .86f), fontSize = 11.sp, lineHeight = 16.sp,
+                maxLines = 3, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(top = 8.dp))
+            Text("TAP TO VIEW SERIES  ›", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold,
+                letterSpacing = 1.sp, modifier = Modifier.clickable { onSelect() }.padding(top = 13.dp))
+        }
+        Column(Modifier.align(Alignment.BottomEnd).padding(end = 13.dp, bottom = 35.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(19.dp)) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(48.dp).clip(CircleShape).background(Panel.copy(alpha = .88f)).clickable {
+                    liked = !liked
+                    likes += if (liked) 1 else -1
+                }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Favorite, contentDescription = "Like",
+                        tint = if (liked) Color(0xFFFF5577) else Color.White, modifier = Modifier.size(25.dp))
+                }
+                Text(if (likes >= 1000) String.format("%.1fK", likes / 1000f) else likes.toString(),
+                    color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(48.dp).clip(CircleShape).background(Panel.copy(alpha = .88f)).clickable { onSelect() },
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.ChatBubbleOutline, contentDescription = "Open drama details", tint = Color.White, modifier = Modifier.size(24.dp))
+                }
+                Text("Details", color = Color.White, fontSize = 10.sp)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(48.dp).clip(CircleShape).background(Panel.copy(alpha = .88f)).clickable { onToggleSave() },
+                    contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Bookmark, contentDescription = "Save",
+                        tint = if (isSaved) Gold else Color.White, modifier = Modifier.size(24.dp))
+                }
+                Text(if (isSaved) "Saved" else "Save", color = Color.White, fontSize = 10.sp)
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Box(Modifier.size(48.dp).clip(CircleShape).background(Panel.copy(alpha = .88f)).clickable {
+                    val send = Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, "Watch " + drama.title + " on Apex AI Drama.")
+                    }
+                    context.startActivity(Intent.createChooser(send, "Share drama"))
+                }, contentAlignment = Alignment.Center) {
+                    Icon(Icons.Default.Share, contentDescription = "Share", tint = Color.White, modifier = Modifier.size(23.dp))
+                }
+                Text("Share", color = Color.White, fontSize = 10.sp)
             }
         }
-        itemsIndexed(dramas.drop(1)) { index, drama -> TrendingCard(index + 2, drama) { onSelect(drama) } }
-        item { Text("APEX AI DRAMA  •  Stories beyond expectation", color = Muted, fontSize = 10.sp,
-            modifier = Modifier.fillMaxWidth().padding(22.dp), textAlign = androidx.compose.ui.text.style.TextAlign.Center) }
     }
 }
 
