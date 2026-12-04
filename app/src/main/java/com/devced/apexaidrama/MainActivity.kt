@@ -51,8 +51,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-private val Night = Color(0xFF080610)
-private val Panel = Color(0xFF171222)
+private val Night = Color(0xFF211A31)
+private val Panel = Color(0xFF302640)
 private val Violet = Color(0xFFAA8BFF)
 private val Gold = Color(0xFFE8C987)
 private val Muted = Color(0xFFAAA3BA)
@@ -70,8 +70,8 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         super.onCreate(savedInstanceState)
-        window.statusBarColor = android.graphics.Color.rgb(8, 10, 18)
-        window.navigationBarColor = android.graphics.Color.rgb(8, 10, 18)
+        window.statusBarColor = android.graphics.Color.rgb(36, 28, 53)
+        window.navigationBarColor = android.graphics.Color.rgb(36, 28, 53)
         setContent { ApexApp() }
     }
 }
@@ -154,7 +154,7 @@ fun PremiumSplash() {
     Box(
         Modifier.fillMaxSize().background(
             Brush.verticalGradient(
-                listOf(Color(0xFF08030F), Color(0xFF18082D), Color(0xFF05020A))
+                listOf(Color(0xFF1D1530), Color(0xFF18082D), Color(0xFF171021))
             )
         ),
         contentAlignment = Alignment.Center
@@ -257,8 +257,7 @@ fun TikTokDramaPage(
     val context = LocalContext.current
     var liked by remember(drama.title) { mutableStateOf(false) }
     Box(
-        Modifier.fillMaxSize().background(
-            Brush.linearGradient(listOf(Color(0xFF49336F), Color(0xFF17152B), Color(0xFF080A12), Color(0xFF241B3B)))
+        Modifier.fillMaxSize().background(            Brush.linearGradient(listOf(Color(0xFF654A86), Color(0xFF17152B), Color(0xFF241C35), Color(0xFF241B3B)))
         )
     ) {
         Box(Modifier.fillMaxWidth().fillMaxHeight(.72f)
@@ -333,7 +332,7 @@ fun TikTokDramaPage(
 @Composable
 fun FeaturedCard(drama: Drama, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-        .background(Brush.linearGradient(listOf(Color(0xFF49336F), Color(0xFF24223B), Panel)))
+        .background(Brush.linearGradient(listOf(Color(0xFF654A86), Color(0xFF3B2D50), Panel)))
         .clickable { onClick() }.padding(20.dp)) {
         Text("✦  ${drama.tag}     •     APEX ORIGINAL", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         Spacer(Modifier.height(42.dp))
@@ -371,7 +370,7 @@ fun TrendingCard(rank: Int, drama: Drama, onClick: () -> Unit) {
 fun PosterTile(drama: Drama, modifier: Modifier = Modifier) {
     BoxWithConstraints(
         modifier.clip(RoundedCornerShape(14.dp))
-            .background(Brush.linearGradient(listOf(Color(0xFF4A2C72), Color(0xFF21172F), Color(0xFF0B0A14))))
+            .background(Brush.linearGradient(listOf(Color(0xFF4A2C72), Color(0xFF392746), Color(0xFF30233F))))
     ) {
         val hero = maxWidth > 120.dp
         Box(
@@ -393,7 +392,7 @@ fun PosterTile(drama: Drama, modifier: Modifier = Modifier) {
         if (hero) {
             Column(
                 Modifier.align(Alignment.BottomStart).fillMaxWidth().background(
-                    Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE080610)))
+                    Brush.verticalGradient(listOf(Color.Transparent, Color(0xEE211A31)))
                 ).padding(15.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -517,8 +516,7 @@ fun DramaDetails(drama: Drama, isSaved: Boolean, onSave: () -> Unit, onBack: () 
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("‹", color = Gold, fontSize = 27.sp, fontWeight = FontWeight.Light)
-            Text("  BACK TO APEX", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-            Spacer(Modifier.weight(1f))
+            Text("  BACK TO APEX", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)            Spacer(Modifier.weight(1f))
             ApexMark(30.dp)
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
@@ -666,7 +664,7 @@ fun ProfileScreen(savedCount: Int, hasExploredDrama: Boolean, onOpenReportIssue:
 
             Row(
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF49336F), Panel))).padding(14.dp),
+                    .background(Brush.linearGradient(listOf(Color(0xFF654A86), Panel))).padding(14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Column(Modifier.weight(1f)) {
