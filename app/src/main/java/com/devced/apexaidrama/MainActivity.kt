@@ -9,7 +9,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.lazy.LazyColumn
@@ -517,7 +516,8 @@ fun DramaDetails(drama: Drama, isSaved: Boolean, onSave: () -> Unit, onBack: () 
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text("‹", color = Gold, fontSize = 27.sp, fontWeight = FontWeight.Light)
-            Text("  BACK TO APEX", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)            Spacer(Modifier.weight(1f))
+            Text("  BACK TO APEX", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+            Spacer(Modifier.weight(1f))
             ApexMark(30.dp)
         }
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
