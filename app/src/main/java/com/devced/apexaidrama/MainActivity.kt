@@ -109,6 +109,41 @@ private fun authApexAccount(email: String, password: String, signUp: Boolean): A
     } finally { connection.disconnect() }
 }
 
+private fun refreshApexSession(refreshToken: String): ApexSession {
+    if (refreshToken.isBlank()) error("Your saved session has no refresh token. Please sign in again.")
+    val connection = (URL("$SUPABASE_URL/auth/v1/token?grant_type=refresh_token").openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"
+        connectTimeout = 15000
+        readTimeout = 20000
+        doOutput = true
+        setRequestProperty("apikey", SUPABASE_PUBLISHABLE_KEY)
+        setRequestProperty("Content-Type", "application/json")
+        setRequestProperty("Accept", "application/json")
+    }
+    try {
+        connection.outputStream.use {
+            it.write(JSONObject().put("refresh_token", refreshToken).toString().toByteArray(Charsets.UTF_8))
+        }
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val body = stream.bufferedReader().use { it.readText() }
+        val json = JSONObject(body)
+        if (code !in 200..299) {
+            val message = json.optString("msg").ifBlank {
+                json.optString("message").ifBlank { json.optString("error_description").ifBlank { "Session refresh failed ($code)." } }
+            }
+            error(message)
+        }
+        val token = json.optString("access_token")
+        val user = json.optJSONObject("user") ?: error("Session refresh did not return account details.")
+        val userId = user.optString("id")
+        if (token.isBlank() || userId.isBlank()) error("Session refresh returned incomplete account details.")
+        return ApexSession(token, user.optString("email"), userId, json.optString("refresh_token").ifBlank { refreshToken })
+    } finally {
+        connection.disconnect()
+    }
+}
+
 private fun fetchApexCoinBalance(accessToken: String): Long {
     val connection = (URL("$SUPABASE_URL/rest/v1/apex_coin_wallets?select=balance&limit=1").openConnection() as HttpURLConnection).apply {
         requestMethod = "GET"
@@ -810,7 +845,24 @@ fun ProfileScreen(savedCount: Int, hasExploredDrama: Boolean, onOpenReportIssue:
         }
     }
 
-    LaunchedEffect(session?.accessToken) { session?.let { refreshWallet(it) } }
+    LaunchedEffect(Unit) {
+        val savedSession = session ?: return@LaunchedEffect
+        try {
+            val renewed = withContext(Dispatchers.IO) { refreshApexSession(savedSession.refreshToken) }
+            session = renewed
+            prefs.edit()
+                .putString("access_token", renewed.accessToken)
+                .putString("refresh_token", renewed.refreshToken)
+                .putString("email", renewed.email)
+                .putString("user_id", renewed.userId)
+                .apply()
+            refreshWallet(renewed)
+        } catch (e: Exception) {
+            errorText = "Could not renew your saved login. Please sign in again. " + (e.message ?: "")
+            prefs.edit().clear().apply()
+            session = null
+        }
+    }
 
     Column(Modifier.fillMaxSize()) {
         BrandHeader("Your Apex account")
@@ -838,6 +890,7 @@ fun ProfileScreen(savedCount: Int, hasExploredDrama: Boolean, onOpenReportIssue:
                                     val newSession = withContext(Dispatchers.IO) { authApexAccount(email, password, isSignUp) }
                                     session = newSession
                                     prefs.edit().putString("access_token", newSession.accessToken).putString("refresh_token", newSession.refreshToken).putString("email", newSession.email).putString("user_id", newSession.userId).apply()
+                                    refreshWallet(newSession)
                                 } catch (e: Exception) { errorText = e.message ?: "Could not authenticate." }
                                 finally { busy = false }
                             }
