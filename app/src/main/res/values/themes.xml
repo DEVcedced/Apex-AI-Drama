@@ -1,6 +1,6 @@
 <resources>
     <style name="Theme.Apex" parent="Theme.SplashScreen">
-        <item name="windowSplashScreenBackground">#080511</item>
+        <item name="windowSplashScreenBackground">#101318</item>
         <item name="windowSplashScreenAnimatedIcon">@drawable/ic_apex_logo</item>
         <item name="windowSplashScreenAnimationDuration">500</item>
         <item name="postSplashScreenTheme">@style/Theme.Apex.App</item>
@@ -8,9 +8,9 @@
 
     <style name="Theme.Apex.App" parent="@android:style/Theme.Material.NoActionBar">
         <item name="android:fontFamily">sans</item>
-        <item name="android:windowBackground">#080511</item>
-        <item name="android:statusBarColor">#080511</item>
-        <item name="android:navigationBarColor">#080511</item>
+        <item name="android:windowBackground">#101318</item>
+        <item name="android:statusBarColor">#101318</item>
+        <item name="android:navigationBarColor">#101318</item>
         <item name="android:windowLightStatusBar">false</item>
         <item name="android:windowActionModeOverlay">true</item>
     </style>
