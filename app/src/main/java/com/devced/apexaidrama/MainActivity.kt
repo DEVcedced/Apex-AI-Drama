@@ -50,7 +50,9 @@ import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import org.json.JSONArray
+import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.text.SimpleDateFormat
@@ -63,13 +65,14 @@ private val Violet = Color(0xFFA78BFA)
 private val Gold = Color(0xFFF6C86A)
 private val Muted = Color(0xFFAAB4C8)
 
-data class Drama(val title: String, val genre: String, val episodes: Int, val description: String, val tag: String, val videoUrl: String? = null)
+data class Drama(val id: String, val title: String, val genre: String, val episodes: Int, val description: String, val tag: String, val episodeList: List<DramaEpisode> = emptyList(), val videoUrl: String? = null)
+data class DramaEpisode(val id: String, val number: Int, val title: String)
 
 private const val SUPABASE_URL = "https://erexgcvbvchossehranl.supabase.co"
 private const val SUPABASE_PUBLISHABLE_KEY = "sb_publishable_UcEBz_Hgbbc4MDbLxmB-NA_0-7Et4iu"
 
 private fun fetchPublishedDramas(): List<Drama> {
-    val url = URL("$SUPABASE_URL/rest/v1/dramas?select=title,synopsis,genres,episodes(episode_number)&status=eq.published&order=created_at.desc")
+    val url = URL("$SUPABASE_URL/rest/v1/dramas?select=id,title,synopsis,genres,episodes(id,episode_number,title)&status=eq.published&episodes.status=eq.published&order=created_at.desc")
     val connection = (url.openConnection() as HttpURLConnection).apply {
         requestMethod = "GET"
         connectTimeout = 15000
@@ -89,14 +92,57 @@ private fun fetchPublishedDramas(): List<Drama> {
             val genre = genres?.let { array ->
                 (0 until array.length()).mapNotNull { i -> array.optString(i).takeIf { it.isNotBlank() } }.joinToString(" • ")
             }.orEmpty().ifBlank { "Drama" }
+            val episodeRows = row.optJSONArray("episodes")
+            val episodeList = episodeRows?.let { array ->
+                (0 until array.length()).mapNotNull { i ->
+                    val item = array.optJSONObject(i) ?: return@mapNotNull null
+                    val id = item.optString("id")
+                    if (id.isBlank()) null else DramaEpisode(
+                        id = id,
+                        number = item.optInt("episode_number", 1),
+                        title = item.optString("title", "Episode ${item.optInt("episode_number", 1)}")
+                    )
+                }
+            }.orEmpty()
             Drama(
+                id = row.optString("id"),
                 title = row.optString("title", "Untitled drama"),
                 genre = genre,
-                episodes = row.optJSONArray("episodes")?.length() ?: 0,
+                episodes = episodeList.size,
                 description = row.optString("synopsis", "").ifBlank { "More story details coming soon." },
-                tag = "APEX SERIES"
+                tag = "APEX SERIES",
+                episodeList = episodeList
             )
         }
+    } finally {
+        connection.disconnect()
+    }
+}
+
+private fun requestPlaybackUrl(episodeId: String): String {
+    val connection = (URL("$SUPABASE_URL/functions/v1/video-playback").openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"
+        connectTimeout = 15000
+        readTimeout = 20000
+        doOutput = true
+        setRequestProperty("apikey", SUPABASE_PUBLISHABLE_KEY)
+        setRequestProperty("Content-Type", "application/json")
+        setRequestProperty("Accept", "application/json")
+    }
+    try {
+        connection.outputStream.use {
+            it.write(JSONObject().put("episode_id", episodeId).toString().toByteArray(Charsets.UTF_8))
+        }
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val body = stream.bufferedReader().use { it.readText() }
+        if (code !in 200..299) {
+            val message = runCatching { JSONObject(body).optString("error") }.getOrDefault("Playback unavailable")
+            error(message.ifBlank { "Playback unavailable ($code)" })
+        }
+        val playbackUrl = JSONObject(body).optString("playback_url")
+        check(playbackUrl.startsWith("https://")) { "The server did not return a valid playback URL." }
+        return playbackUrl
     } finally {
         connection.disconnect()
     }
@@ -518,6 +564,10 @@ fun ApexVideoPlayer(videoUrl: String) {
 
 @Composable
 fun DramaDetails(drama: Drama, isSaved: Boolean, onSave: () -> Unit, onBack: () -> Unit) {
+    val scope = rememberCoroutineScope()
+    var activeVideoUrl by remember(drama.id) { mutableStateOf<String?>(null) }
+    var loadingEpisode by remember { mutableStateOf<String?>(null) }
+    var playbackError by remember { mutableStateOf<String?>(null) }
     Column(Modifier.fillMaxSize().background(Night)) {
         Row(
             Modifier.fillMaxWidth().background(Night).clickable { onBack() }.padding(horizontal = 20.dp, vertical = 15.dp),
@@ -532,7 +582,7 @@ fun DramaDetails(drama: Drama, isSaved: Boolean, onSave: () -> Unit, onBack: () 
             Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp).height(330.dp)
                 .clip(RoundedCornerShape(26.dp))
                 .background(Brush.linearGradient(listOf(Color(0xFF263B67), Color(0xFF17233A), Color(0xFF080D19))))) {
-                if (drama.videoUrl != null) ApexVideoPlayer(drama.videoUrl)
+                if (activeVideoUrl != null) ApexVideoPlayer(activeVideoUrl!!)
                 else {
                     Box(Modifier.fillMaxSize().background(Brush.radialGradient(
                         listOf(Color(0x996B5CE7), Color(0x4440B8A8), Color.Transparent)
@@ -578,21 +628,51 @@ fun DramaDetails(drama: Drama, isSaved: Boolean, onSave: () -> Unit, onBack: () 
                     Text(if (isSaved) "SAVED TO YOUR WATCHLIST" else "ADD TO WATCHLIST",
                         fontWeight = FontWeight.Bold, fontSize = 11.sp, letterSpacing = .5.sp)
                 }
-                Spacer(Modifier.height(15.dp))
-                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).padding(15.dp),
-                    verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("YOUR NEXT EPISODE", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                        Text(if (drama.videoUrl == null) "Coming soon to Apex" else "Ready to watch",
-                            color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                            modifier = Modifier.padding(top = 5.dp))
+                Spacer(Modifier.height(22.dp))
+                Text("AVAILABLE EPISODES", color = Gold, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.6.sp)
+                if (drama.episodeList.isEmpty()) {
+                    Text("Episodes will appear here after an admin reviews and publishes the video.",
+                        color = Muted, fontSize = 11.sp, lineHeight = 17.sp, modifier = Modifier.padding(top = 9.dp))
+                } else {
+                    drama.episodeList.forEach { episode ->
+                        Row(
+                            Modifier.fillMaxWidth().padding(top = 9.dp).clip(RoundedCornerShape(15.dp))
+                                .background(Panel).padding(13.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("EPISODE ${episode.number}", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text(episode.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier.padding(top = 4.dp))
+                            }
+                            Button(
+                                onClick = {
+                                    loadingEpisode = episode.id
+                                    playbackError = null
+                                    activeVideoUrl = null
+                                    scope.launch {
+                                        try {
+                                            activeVideoUrl = withContext(Dispatchers.IO) { requestPlaybackUrl(episode.id) }
+                                        } catch (error: Exception) {
+                                            playbackError = error.message ?: "Could not authorize playback."
+                                        } finally {
+                                            loadingEpisode = null
+                                        }
+                                    }
+                                },
+                                enabled = loadingEpisode == null,
+                                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = Violet, disabledContainerColor = Color(0xFF343044)),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                if (loadingEpisode == episode.id) CircularProgressIndicator(Modifier.size(15.dp), color = Color.White, strokeWidth = 2.dp)
+                                else Text("PLAY", fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
                     }
-                    Text(if (drama.videoUrl == null) "NOT AVAILABLE" else "PLAY NOW",
-                        color = Muted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                 }
-                if (drama.videoUrl == null) {
-                    Text("This title does not have a video source yet. Episodes will appear here when they are published.",
-                        color = Muted, fontSize = 10.sp, lineHeight = 16.sp, modifier = Modifier.padding(top = 12.dp))
+                playbackError?.let {
+                    Text(it, color = Color(0xFFFF9292), fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp))
                 }
                 Spacer(Modifier.height(30.dp))
             }
