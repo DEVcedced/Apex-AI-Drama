@@ -160,7 +160,7 @@ fun PremiumSplash() {
         Image(
             painter = painterResource(id = R.drawable.apex_splash),
             contentDescription = "Apex AI Drama premium splash screen",
-            contentScale = ContentScale.Fit,
+            contentScale = ContentScale.Crop,
             modifier = Modifier.fillMaxSize()
         )
     }
