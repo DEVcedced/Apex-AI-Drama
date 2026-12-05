@@ -71,6 +71,95 @@ data class DramaEpisode(val id: String, val number: Int, val title: String)
 private const val SUPABASE_URL = "https://erexgcvbvchossehranl.supabase.co"
 private const val SUPABASE_PUBLISHABLE_KEY = "sb_publishable_UcEBz_Hgbbc4MDbLxmB-NA_0-7Et4iu"
 
+
+private data class ApexSession(val accessToken: String, val email: String)
+
+private fun authApexAccount(email: String, password: String, signUp: Boolean): ApexSession {
+    val endpoint = if (signUp) "/auth/v1/signup" else "/auth/v1/token?grant_type=password"
+    val connection = (URL("$SUPABASE_URL$endpoint").openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"
+        connectTimeout = 15000
+        readTimeout = 20000
+        doOutput = true
+        setRequestProperty("apikey", SUPABASE_PUBLISHABLE_KEY)
+        setRequestProperty("Content-Type", "application/json")
+        setRequestProperty("Accept", "application/json")
+    }
+    try {
+        connection.outputStream.use {
+            it.write(JSONObject().put("email", email.trim()).put("password", password).toString().toByteArray(Charsets.UTF_8))
+        }
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val body = stream.bufferedReader().use { it.readText() }
+        val json = JSONObject(body)
+        if (code !in 200..299) error(json.optString("msg").ifBlank { json.optString("message").ifBlank { json.optString("error_description").ifBlank { "Authentication failed." } } })
+        val token = json.optString("access_token")
+        if (token.isBlank()) error("Account created. Verify your email, then sign in to continue.")
+        return ApexSession(token, json.optJSONObject("user")?.optString("email").orEmpty().ifBlank { email.trim() })
+    } finally { connection.disconnect() }
+}
+
+private fun fetchApexCoinBalance(accessToken: String): Long {
+    val connection = (URL("$SUPABASE_URL/rest/v1/apex_coin_wallets?select=balance&limit=1").openConnection() as HttpURLConnection).apply {
+        requestMethod = "GET"
+        connectTimeout = 12000
+        readTimeout = 15000
+        setRequestProperty("apikey", SUPABASE_PUBLISHABLE_KEY)
+        setRequestProperty("Authorization", "Bearer $accessToken")
+        setRequestProperty("Accept", "application/json")
+    }
+    try {
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val body = stream.bufferedReader().use { it.readText() }
+        if (code !in 200..299) error("Could not load your secure coin wallet.")
+        val rows = JSONArray(body)
+        return if (rows.length() > 0) rows.getJSONObject(0).optLong("balance", 0) else 0L
+    } finally { connection.disconnect() }
+}
+
+private fun hasApexDailyClaim(accessToken: String): Boolean {
+    val date = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(Date())
+    val connection = (URL("$SUPABASE_URL/rest/v1/apex_coin_claims?select=id&reward_key=eq.daily_checkin&reward_date=eq.$date&limit=1").openConnection() as HttpURLConnection).apply {
+        requestMethod = "GET"
+        connectTimeout = 12000
+        readTimeout = 15000
+        setRequestProperty("apikey", SUPABASE_PUBLISHABLE_KEY)
+        setRequestProperty("Authorization", "Bearer $accessToken")
+        setRequestProperty("Accept", "application/json")
+    }
+    try {
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val body = stream.bufferedReader().use { it.readText() }
+        if (code !in 200..299) error("Could not verify today's reward status.")
+        return JSONArray(body).length() > 0
+    } finally { connection.disconnect() }
+}
+
+private fun claimApexDailyCoins(accessToken: String): JSONObject {
+    val connection = (URL("$SUPABASE_URL/functions/v1/claim-apex-coins").openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"
+        connectTimeout = 15000
+        readTimeout = 20000
+        doOutput = true
+        setRequestProperty("apikey", SUPABASE_PUBLISHABLE_KEY)
+        setRequestProperty("Authorization", "Bearer $accessToken")
+        setRequestProperty("Content-Type", "application/json")
+        setRequestProperty("Accept", "application/json")
+    }
+    try {
+        connection.outputStream.use { it.write(JSONObject().put("reward_key", "daily_checkin").toString().toByteArray(Charsets.UTF_8)) }
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val body = stream.bufferedReader().use { it.readText() }
+        val result = JSONObject(body)
+        if (code !in 200..299) error(result.optString("error").ifBlank { "Coin claim failed." })
+        return result
+    } finally { connection.disconnect() }
+}
+
 private fun fetchPublishedDramas(): List<Drama> {
     val url = URL("$SUPABASE_URL/rest/v1/dramas?select=id,title,synopsis,genres,episodes(id,episode_number,title)&status=eq.published&episodes.status=eq.published&order=created_at.desc")
     val connection = (url.openConnection() as HttpURLConnection).apply {
@@ -680,139 +769,149 @@ fun DramaDetails(drama: Drama, isSaved: Boolean, onSave: () -> Unit, onBack: () 
     }
 }
 
+
 @Composable
 fun ProfileScreen(savedCount: Int, hasExploredDrama: Boolean, onOpenReportIssue: () -> Unit) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("apex_rewards", android.content.Context.MODE_PRIVATE) }
-    val today = remember { SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date()) }
-    var coins by remember { mutableIntStateOf(prefs.getInt("coins", 0)) }
-    var claimedDate by remember { mutableStateOf(prefs.getString("claimed_date", "") ?: "") }
-    var claimedMissions by remember {
-        mutableStateOf(
-            if (prefs.getString("mission_date", "") == today)
-                prefs.getStringSet("claimed_missions", emptySet())?.toSet() ?: emptySet()
-            else emptySet()
-        )
-    }
-    val checkedIn = claimedDate == today
+    val prefs = remember { context.getSharedPreferences("apex_auth", android.content.Context.MODE_PRIVATE) }
+    val scope = rememberCoroutineScope()
+    var session by remember { mutableStateOf(prefs.getString("access_token", null)?.let { ApexSession(it, prefs.getString("email", "") ?: "") }) }
+    var email by remember { mutableStateOf("") }
+    var password by remember { mutableStateOf("") }
+    var isSignUp by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+    var errorText by remember { mutableStateOf<String?>(null) }
+    var coins by remember { mutableStateOf(0L) }
+    var checkedIn by remember { mutableStateOf(false) }
+    var statusText by remember { mutableStateOf<String?>(null) }
 
-    fun award(amount: Int) {
-        coins += amount
-        prefs.edit().putInt("coins", coins).apply()
-    }
-
-    fun claimMission(id: String, amount: Int) {
-        if (!claimedMissions.contains(id)) {
-            val updated = claimedMissions + id
-            claimedMissions = updated
-            prefs.edit()
-                .putString("mission_date", today)
-                .putStringSet("claimed_missions", updated)
-                .apply()
-            award(amount)
+    fun refreshWallet(active: ApexSession) {
+        scope.launch {
+            busy = true
+            errorText = null
+            try {
+                val values = withContext(Dispatchers.IO) {
+                    Pair(fetchApexCoinBalance(active.accessToken), hasApexDailyClaim(active.accessToken))
+                }
+                coins = values.first
+                checkedIn = values.second
+            } catch (e: Exception) {
+                errorText = e.message ?: "Could not load your coin wallet."
+            } finally { busy = false }
         }
     }
+
+    LaunchedEffect(session?.accessToken) { session?.let { refreshWallet(it) } }
 
     Column(Modifier.fillMaxSize()) {
         BrandHeader("Your Apex account")
-        Column(
-            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            Spacer(Modifier.height(16.dp))
-            ApexMark(72.dp)
-            Text("Welcome to Apex", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 12.dp))
-            Text("Your personal drama universe.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
-            Spacer(Modifier.height(18.dp))
-
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(18.dp),
-                horizontalArrangement = Arrangement.SpaceBetween
+        if (session == null) {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 22.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Column {
-                    Text("APEX COINS", color = Gold, fontSize = 9.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.Bold)
-                    Text(coins.toString(), fontSize = 27.sp, fontWeight = FontWeight.Black)
-                    Text("Non-redeemable points", color = Muted, fontSize = 9.sp)
-                }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("SAVED SERIES", color = Muted, fontSize = 9.sp, letterSpacing = 1.3.sp)
-                    Text(savedCount.toString(), fontSize = 25.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-
-            Spacer(Modifier.height(17.dp))
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Daily rewards", fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                    Text("Collect coins and complete simple missions", color = Muted, fontSize = 10.sp)
-                }
-                Text("REWARDS", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold,
-                    modifier = Modifier.clip(RoundedCornerShape(20.dp)).background(Gold.copy(alpha = .12f)).padding(horizontal = 10.dp, vertical = 7.dp))
-            }
-            Spacer(Modifier.height(10.dp))
-
-            Row(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF263B67), Panel))).padding(14.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(Modifier.weight(1f)) {
-                    Text("DAILY CHECK-IN", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
-                    Text(if (checkedIn) "Today's reward collected" else "Check in today and get 10 coins", fontSize = 13.sp, fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(top = 4.dp))
-                    Text("Come back tomorrow for another reward.", color = Muted, fontSize = 9.sp, modifier = Modifier.padding(top = 3.dp))
-                }
+                Spacer(Modifier.height(28.dp))
+                ApexMark(74.dp)
+                Text(if (isSignUp) "Create your Apex account" else "Sign in to Apex", fontSize = 23.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 15.dp))
+                Text("Sign in or create an account to claim and keep your coins securely.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 7.dp))
+                Spacer(Modifier.height(24.dp))
+                OutlinedTextField(value = email, onValueChange = { email = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Email") }, singleLine = true)
+                Spacer(Modifier.height(10.dp))
+                OutlinedTextField(value = password, onValueChange = { password = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Password") }, singleLine = true, visualTransformation = androidx.compose.ui.text.input.PasswordVisualTransformation())
+                Spacer(Modifier.height(14.dp))
                 Button(
                     onClick = {
-                        if (!checkedIn) {
-                            claimedDate = today
-                            prefs.edit().putString("claimed_date", today).apply()
-                            award(10)
+                        if (email.isBlank() || password.length < 6) { errorText = "Enter a valid email and a password with at least 6 characters." }
+                        else {
+                            busy = true; errorText = null
+                            scope.launch {
+                                try {
+                                    val newSession = withContext(Dispatchers.IO) { authApexAccount(email, password, isSignUp) }
+                                    session = newSession
+                                    prefs.edit().putString("access_token", newSession.accessToken).putString("email", newSession.email).apply()
+                                } catch (e: Exception) { errorText = e.message ?: "Could not authenticate." }
+                                finally { busy = false }
+                            }
                         }
                     },
-                    enabled = !checkedIn,
-                    colors = ButtonDefaults.buttonColors(containerColor = Violet, disabledContainerColor = Color(0xFF1A2944)),
-                    contentPadding = PaddingValues(horizontal = 13.dp, vertical = 8.dp)
-                ) { Text(if (checkedIn) "CLAIMED" else "+10", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                    enabled = !busy,
+                    modifier = Modifier.fillMaxWidth().height(52.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Violet)
+                ) {
+                    if (busy) CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                    else Text(if (isSignUp) "CREATE ACCOUNT" else "SIGN IN", fontWeight = FontWeight.Bold)
+                }
+                TextButton(onClick = { isSignUp = !isSignUp; errorText = null }) {
+                    Text(if (isSignUp) "Already registered? Sign in" else "New to Apex? Create an account", color = Gold)
+                }
+                errorText?.let { Text(it, color = Color(0xFFFF9292), fontSize = 11.sp, lineHeight = 16.sp) }
+                Spacer(Modifier.height(20.dp))
+                Text("Coins are account-bound. Guest users cannot claim rewards.", color = Muted, fontSize = 10.sp)
             }
-
-            Spacer(Modifier.height(15.dp))
-            Text("Daily missions", fontSize = 16.sp, fontWeight = FontWeight.Bold, modifier = Modifier.fillMaxWidth())
-            Spacer(Modifier.height(8.dp))
-            RewardMission("Explore a drama", "Open any drama details", 5, "explore",
-                claimedMissions.contains("explore"), enabled = hasExploredDrama) {
-                claimMission("explore", 5)
+        } else {
+            Column(
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Spacer(Modifier.height(17.dp))
+                ApexMark(62.dp)
+                Text("Welcome to Apex", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp))
+                Text(session!!.email, color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                Spacer(Modifier.height(17.dp))
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(18.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Column {
+                        Text("APEX COINS", color = Gold, fontSize = 9.sp, letterSpacing = 1.3.sp, fontWeight = FontWeight.Bold)
+                        Text(coins.toString(), fontSize = 28.sp, fontWeight = FontWeight.Black)
+                        Text("Secure account balance", color = Muted, fontSize = 9.sp)
+                    }
+                    Column(horizontalAlignment = Alignment.End) {
+                        Text("SAVED SERIES", color = Muted, fontSize = 9.sp, letterSpacing = 1.3.sp)
+                        Text(savedCount.toString(), fontSize = 25.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
+                Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(Color(0xFF263B67), Panel))).padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text("DAILY CHECK-IN", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                        Text(if (checkedIn) "Today's reward collected" else "Claim 10 coins today", fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 5.dp))
+                        Text("One claim per account per UTC day.", color = Muted, fontSize = 9.sp, modifier = Modifier.padding(top = 4.dp))
+                    }
+                    Button(
+                        onClick = {
+                            val active = session ?: return@Button
+                            busy = true; statusText = null; errorText = null
+                            scope.launch {
+                                try {
+                                    val result = withContext(Dispatchers.IO) { claimApexDailyCoins(active.accessToken) }
+                                    coins = result.optLong("balance", coins)
+                                    checkedIn = true
+                                    statusText = if (result.optBoolean("already_claimed")) "Already claimed today." else "10 coins added to your account."
+                                } catch (e: Exception) { errorText = e.message ?: "Claim failed." }
+                                finally { busy = false }
+                            }
+                        },
+                        enabled = !busy && !checkedIn,
+                        colors = ButtonDefaults.buttonColors(containerColor = Violet, disabledContainerColor = Color(0xFF1A2944)),
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 9.dp)
+                    ) { Text(if (busy) "WAIT" else if (checkedIn) "CLAIMED" else "+10", fontSize = 10.sp, fontWeight = FontWeight.Bold) }
+                }
+                statusText?.let { Text(it, color = Gold, fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp)) }
+                errorText?.let { Text(it, color = Color(0xFFFF9292), fontSize = 11.sp, modifier = Modifier.padding(top = 10.dp)) }
+                Text("Additional missions remain unavailable until their completion can be verified by the server. This prevents unsupported coin claims.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp, modifier = Modifier.fillMaxWidth().padding(top = 16.dp))
+                OutlinedButton(onClick = onOpenReportIssue, modifier = Modifier.fillMaxWidth().padding(top = 16.dp), shape = RoundedCornerShape(14.dp)) {
+                    Icon(Icons.Default.ChatBubbleOutline, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("REPORT AN ISSUE", fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                }
+                TextButton(onClick = {
+                    prefs.edit().clear().apply()
+                    session = null; password = ""; coins = 0; checkedIn = false; statusText = null; errorText = null
+                }, modifier = Modifier.padding(top = 8.dp)) { Text("SIGN OUT", color = Gold, fontWeight = FontWeight.Bold) }
+                Text("Coins are non-redeemable in-app points.", color = Muted, fontSize = 9.sp, modifier = Modifier.padding(top = 8.dp, bottom = 18.dp))
             }
-            Spacer(Modifier.height(7.dp))
-            RewardMission("Build your watchlist", "Save at least one series", 5, "watchlist",
-                claimedMissions.contains("watchlist"), enabled = savedCount > 0) {
-                claimMission("watchlist", 5)
-            }
-            Spacer(Modifier.height(7.dp))
-            RewardMission("Collection builder", "Save 3 or more series", 10, "collection",
-                claimedMissions.contains("collection"), enabled = savedCount >= 3) {
-                claimMission("collection", 10)
-            }
-            Spacer(Modifier.height(7.dp))
-            RewardMission("Daily check-in bonus", "Check in first to unlock this mission", 5, "checkin_bonus",
-                claimedMissions.contains("checkin_bonus"), enabled = checkedIn) {
-                claimMission("checkin_bonus", 5)
-            }
-
-            Spacer(Modifier.height(13.dp))
-            Text("Coins are currently in-app points only. They cannot be exchanged for cash, GCash, or other money.",
-                color = Muted, fontSize = 9.sp, lineHeight = 13.sp, modifier = Modifier.fillMaxWidth())
-            OutlinedButton(onClick = onOpenReportIssue, modifier = Modifier.fillMaxWidth().padding(top = 8.dp), shape = RoundedCornerShape(14.dp)) {
-                Icon(Icons.Default.ChatBubbleOutline, contentDescription = null)
-                Spacer(Modifier.width(8.dp))
-                Text("REPORT AN ISSUE", fontWeight = FontWeight.Bold, fontSize = 11.sp)
-            }
-            Text("APEX AI DRAMA  •  Stories beyond expectation", color = Violet, fontSize = 9.sp,
-                fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.padding(top = 13.dp, bottom = 12.dp))
         }
     }
 }
-
 
 @Composable
 fun RewardMission(
