@@ -72,7 +72,7 @@ private const val SUPABASE_URL = "https://erexgcvbvchossehranl.supabase.co"
 private const val SUPABASE_PUBLISHABLE_KEY = "sb_publishable_UcEBz_Hgbbc4MDbLxmB-NA_0-7Et4iu"
 
 
-private data class ApexSession(val accessToken: String, val email: String)
+private data class ApexSession(val accessToken: String, val email: String, val refreshToken: String = "")
 
 private fun authApexAccount(email: String, password: String, signUp: Boolean): ApexSession {
     val endpoint = if (signUp) "/auth/v1/signup" else "/auth/v1/token?grant_type=password"
@@ -93,10 +93,15 @@ private fun authApexAccount(email: String, password: String, signUp: Boolean): A
         val stream = if (code in 200..299) connection.inputStream else connection.errorStream
         val body = stream.bufferedReader().use { it.readText() }
         val json = JSONObject(body)
-        if (code !in 200..299) error(json.optString("msg").ifBlank { json.optString("message").ifBlank { json.optString("error_description").ifBlank { "Authentication failed." } } })
+        if (code !in 200..299) {
+            val message = if (code == 429 || json.optString("code") == "over_email_send_rate_limit") {
+                "Too many confirmation emails were requested. Wait before trying again. The app owner must configure custom SMTP in Supabase for reliable sign-ups."
+            } else json.optString("msg").ifBlank { json.optString("message").ifBlank { json.optString("error_description").ifBlank { json.optString("error").ifBlank { "Authentication failed ($code)." } } } }
+            error(message)
+        }
         val token = json.optString("access_token")
         if (token.isBlank()) error("Account created. Verify your email, then sign in to continue.")
-        return ApexSession(token, json.optJSONObject("user")?.optString("email").orEmpty().ifBlank { email.trim() })
+        return ApexSession(token, json.optJSONObject("user")?.optString("email").orEmpty().ifBlank { email.trim() }, json.optString("refresh_token"))
     } finally { connection.disconnect() }
 }
 
@@ -775,7 +780,7 @@ fun ProfileScreen(savedCount: Int, hasExploredDrama: Boolean, onOpenReportIssue:
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("apex_auth", android.content.Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
-    var session by remember { mutableStateOf(prefs.getString("access_token", null)?.let { ApexSession(it, prefs.getString("email", "") ?: "") }) }
+    var session by remember { mutableStateOf(prefs.getString("access_token", null)?.let { ApexSession(it, prefs.getString("email", "") ?: "", prefs.getString("refresh_token", "") ?: "") }) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var isSignUp by remember { mutableStateOf(false) }
@@ -828,7 +833,7 @@ fun ProfileScreen(savedCount: Int, hasExploredDrama: Boolean, onOpenReportIssue:
                                 try {
                                     val newSession = withContext(Dispatchers.IO) { authApexAccount(email, password, isSignUp) }
                                     session = newSession
-                                    prefs.edit().putString("access_token", newSession.accessToken).putString("email", newSession.email).apply()
+                                    prefs.edit().putString("access_token", newSession.accessToken).putString("refresh_token", newSession.refreshToken).putString("email", newSession.email).apply()
                                 } catch (e: Exception) { errorText = e.message ?: "Could not authenticate." }
                                 finally { busy = false }
                             }
@@ -904,6 +909,21 @@ fun ProfileScreen(savedCount: Int, hasExploredDrama: Boolean, onOpenReportIssue:
                     Text("REPORT AN ISSUE", fontWeight = FontWeight.Bold, fontSize = 11.sp)
                 }
                 TextButton(onClick = {
+                    val token = session?.accessToken.orEmpty()
+                    scope.launch {
+                        withContext(Dispatchers.IO) {
+                            runCatching {
+                                val connection = (URL("$SUPABASE_URL/auth/v1/logout").openConnection() as HttpURLConnection).apply {
+                                    requestMethod = "POST"
+                                    connectTimeout = 8000
+                                    readTimeout = 8000
+                                    setRequestProperty("apikey", SUPABASE_PUBLISHABLE_KEY)
+                                    setRequestProperty("Authorization", "Bearer $token")
+                                }
+                                try { connection.responseCode } finally { connection.disconnect() }
+                            }
+                        }
+                    }
                     prefs.edit().clear().apply()
                     session = null; password = ""; coins = 0; checkedIn = false; statusText = null; errorText = null
                 }, modifier = Modifier.padding(top = 8.dp)) { Text("SIGN OUT", color = Gold, fontWeight = FontWeight.Bold) }
