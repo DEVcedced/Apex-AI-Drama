@@ -858,9 +858,8 @@ fun ProfileScreen(savedCount: Int, hasExploredDrama: Boolean, onOpenReportIssue:
                 .apply()
             refreshWallet(renewed)
         } catch (e: Exception) {
-            errorText = "Could not renew your saved login. Please sign in again. " + (e.message ?: "")
-            prefs.edit().clear().apply()
-            session = null
+            errorText = "Session renewal failed. Check your connection and retry. " + (e.message ?: "")
+            refreshWallet(savedSession)
         }
     }
 
