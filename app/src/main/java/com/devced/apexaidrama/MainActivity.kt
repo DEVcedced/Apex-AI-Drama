@@ -48,6 +48,11 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import java.net.HttpURLConnection
+import java.net.URL
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -59,13 +64,43 @@ private val Gold = Color(0xFFF6C86A)
 private val Muted = Color(0xFFAAB4C8)
 
 data class Drama(val title: String, val genre: String, val episodes: Int, val description: String, val tag: String, val videoUrl: String? = null)
-private val dramas = listOf(
-    Drama("The Last Promise", "Romance • Drama", 16, "Two strangers make a promise that changes both of their lives. A story of trust, timing and second chances.", "EDITOR'S PICK"),
-    Drama("Shadow Protocol", "Thriller • Mystery", 12, "A quiet analyst discovers a secret hidden inside a powerful company. Every answer reveals another question.", "TOP THRILLER"),
-    Drama("Summer at Midnight", "Romance • Youth", 20, "An unexpected friendship turns one unforgettable summer upside down.", "TRENDING"),
-    Drama("Empire of Lies", "Crime • Suspense", 10, "A family empire begins to collapse when an old secret returns.", "NEW SERIES"),
-    Drama("Letters to Tomorrow", "Slice of Life • Romance", 8, "A forgotten collection of letters brings two lives together across the years.", "JUST ADDED")
-)
+
+private const val SUPABASE_URL = "https://erexgcvbvchossehranl.supabase.co"
+private const val SUPABASE_PUBLISHABLE_KEY = "sb_publishable_UcEBz_Hgbbc4MDbLxmB-NA_0-7Et4iu"
+
+private fun fetchPublishedDramas(): List<Drama> {
+    val url = URL("$SUPABASE_URL/rest/v1/dramas?select=title,synopsis,genres&status=eq.published&order=created_at.desc")
+    val connection = (url.openConnection() as HttpURLConnection).apply {
+        requestMethod = "GET"
+        connectTimeout = 15000
+        readTimeout = 15000
+        setRequestProperty("apikey", SUPABASE_PUBLISHABLE_KEY)
+        setRequestProperty("Accept", "application/json")
+    }
+    try {
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val body = stream.bufferedReader().use { it.readText() }
+        if (code !in 200..299) throw IllegalStateException("Supabase request failed ($code): $body")
+        val rows = JSONArray(body)
+        return List(rows.length()) { index ->
+            val row = rows.getJSONObject(index)
+            val genres = row.optJSONArray("genres")
+            val genre = genres?.let { array ->
+                (0 until array.length()).mapNotNull { i -> array.optString(i).takeIf { it.isNotBlank() } }.joinToString(" • ")
+            }.orEmpty().ifBlank { "Drama" }
+            Drama(
+                title = row.optString("title", "Untitled drama"),
+                genre = genre,
+                episodes = 0,
+                description = row.optString("synopsis", "").ifBlank { "More story details coming soon." },
+                tag = "APEX SERIES"
+            )
+        }
+    } finally {
+        connection.disconnect()
+    }
+}
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -85,6 +120,19 @@ fun ApexApp() {
     var tab by remember { mutableStateOf("Home") }
     var reportIssue by remember { mutableStateOf(false) }
     var selected by remember { mutableStateOf<Drama?>(null) }
+    var dramas by remember { mutableStateOf<List<Drama>>(emptyList()) }
+    var dramasLoading by remember { mutableStateOf(true) }
+    var dramasError by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(Unit) {
+        try {
+            dramas = withContext(Dispatchers.IO) { fetchPublishedDramas() }
+            dramasError = null
+        } catch (error: Exception) {
+            dramasError = error.message ?: "Unable to load the Apex catalogue."
+        } finally {
+            dramasLoading = false
+        }
+    }
     var query by remember { mutableStateOf("") }
     var saved by remember {
         mutableStateOf(watchlistPrefs.getStringSet("saved_titles", emptySet())?.toSet() ?: emptySet())
@@ -118,10 +166,10 @@ fun ApexApp() {
                 else -> Column(Modifier.fillMaxSize()) {
                     Box(Modifier.weight(1f)) {
                         when (tab) {
-                            "Search" -> SearchScreen(query, { query = it }) { selected = it }
+                            "Search" -> SearchScreen(dramas, query, { query = it }) { selected = it }
                             "Watchlist" -> WatchlistScreen(dramas.filter { saved.contains(it.title) }) { selected = it }
                             "Profile" -> ProfileScreen(saved.size, exploredToday, onOpenReportIssue = { reportIssue = true })
-                            else -> HomeScreen(saved = saved, onToggleSave = { title -> toggleSaved(title) }) { selected = it }
+                            else -> HomeScreen(dramas = dramas, loading = dramasLoading, error = dramasError, saved = saved, onToggleSave = { title -> toggleSaved(title) }) { selected = it }
                         }
                     }
                     NavigationBar(containerColor = Panel, tonalElevation = 0.dp) {
@@ -180,7 +228,11 @@ fun BrandHeader(subtitle: String) {
 }
 
 @Composable
-fun HomeScreen(saved: Set<String>, onToggleSave: (String) -> Unit, onSelect: (Drama) -> Unit) {
+fun HomeScreen(dramas: List<Drama>, loading: Boolean, error: String?, saved: Set<String>, onToggleSave: (String) -> Unit, onSelect: (Drama) -> Unit) {
+    if (dramas.isEmpty()) {
+        CatalogueEmptyState(loading, error)
+        return
+    }
     val pagerState = rememberPagerState(pageCount = { dramas.size })
     VerticalPager(state = pagerState, modifier = Modifier.fillMaxSize(), pageSpacing = 0.dp) { page ->
         TikTokDramaPage(
@@ -362,7 +414,7 @@ fun PosterTile(drama: Drama, modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun SearchScreen(query: String, onQuery: (String) -> Unit, onSelect: (Drama) -> Unit) {
+fun SearchScreen(dramas: List<Drama>, query: String, onQuery: (String) -> Unit, onSelect: (Drama) -> Unit) {
     Column(Modifier.fillMaxSize().background(Night)) {
         BrandHeader("Curated for your next obsession")
         Column(Modifier.padding(horizontal = 20.dp)) {
@@ -396,6 +448,15 @@ fun SearchScreen(query: String, onQuery: (String) -> Unit, onSelect: (Drama) -> 
                 Text("Try another title or genre.", color = Muted, fontSize = 12.sp, modifier = Modifier.padding(top = 5.dp))
             }
         } else DramaList(results, onSelect)
+    }
+}
+
+@Composable
+fun CatalogueEmptyState(loading: Boolean, error: String?) {
+    Column(Modifier.fillMaxSize().background(Night).padding(28.dp), verticalArrangement = Arrangement.Center, horizontalAlignment = Alignment.CenterHorizontally) {
+        ApexMark(66.dp)
+        Text(if (loading) "Loading Apex catalogue" else if (error != null) "Catalogue unavailable" else "No published dramas yet", color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 18.dp))
+        Text(if (loading) "Connecting to the Apex library..." else if (error != null) error else "New series will appear here after an admin reviews and publishes them.", color = Muted, fontSize = 12.sp, lineHeight = 18.sp, modifier = Modifier.padding(top = 8.dp))
     }
 }
 
