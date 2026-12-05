@@ -282,7 +282,7 @@ fun TikTokDramaPage(
 @Composable
 fun FeaturedCard(drama: Drama, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(24.dp))
-        .background(Brush.linearGradient(listOf(Color(0xFF48545A), Color(0xFF303A40), Panel))))
+        .background(Brush.linearGradient(listOf(Color(0xFF48545A), Color(0xFF303A40), Panel)))
         .clickable { onClick() }.padding(20.dp)) {
         Text("✦  ${drama.tag}     •     APEX ORIGINAL", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
         Spacer(Modifier.height(42.dp))
