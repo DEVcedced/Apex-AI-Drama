@@ -72,7 +72,7 @@ private const val SUPABASE_URL = "https://erexgcvbvchossehranl.supabase.co"
 private const val SUPABASE_PUBLISHABLE_KEY = "sb_publishable_UcEBz_Hgbbc4MDbLxmB-NA_0-7Et4iu"
 
 
-private data class ApexSession(val accessToken: String, val email: String, val refreshToken: String = "")
+private data class ApexSession(val accessToken: String, val email: String, val userId: String, val refreshToken: String = "")
 
 private fun authApexAccount(email: String, password: String, signUp: Boolean): ApexSession {
     val endpoint = if (signUp) "/auth/v1/signup" else "/auth/v1/token?grant_type=password"
@@ -101,7 +101,10 @@ private fun authApexAccount(email: String, password: String, signUp: Boolean): A
         }
         val token = json.optString("access_token")
         if (token.isBlank()) error("Account created. Verify your email, then sign in to continue.")
-        return ApexSession(token, json.optJSONObject("user")?.optString("email").orEmpty().ifBlank { email.trim() }, json.optString("refresh_token"))
+        val user = json.optJSONObject("user") ?: error("Authentication response did not include an account.")
+        val userId = user.optString("id")
+        if (userId.isBlank()) error("Authentication response did not include your account ID.")
+        return ApexSession(token, user.optString("email").ifBlank { email.trim() }, userId, json.optString("refresh_token"))
     } finally { connection.disconnect() }
 }
 
@@ -780,7 +783,7 @@ fun ProfileScreen(savedCount: Int, hasExploredDrama: Boolean, onOpenReportIssue:
     val context = LocalContext.current
     val prefs = remember { context.getSharedPreferences("apex_auth", android.content.Context.MODE_PRIVATE) }
     val scope = rememberCoroutineScope()
-    var session by remember { mutableStateOf(prefs.getString("access_token", null)?.let { ApexSession(it, prefs.getString("email", "") ?: "", prefs.getString("refresh_token", "") ?: "") }) }
+    var session by remember { mutableStateOf(prefs.getString("access_token", null)?.let { token -> prefs.getString("user_id", null)?.let { uid -> ApexSession(token, prefs.getString("email", "") ?: "", uid, prefs.getString("refresh_token", "") ?: "") } }) }
     var email by remember { mutableStateOf("") }
     var password by remember { mutableStateOf("") }
     var isSignUp by remember { mutableStateOf(false) }
@@ -833,7 +836,7 @@ fun ProfileScreen(savedCount: Int, hasExploredDrama: Boolean, onOpenReportIssue:
                                 try {
                                     val newSession = withContext(Dispatchers.IO) { authApexAccount(email, password, isSignUp) }
                                     session = newSession
-                                    prefs.edit().putString("access_token", newSession.accessToken).putString("refresh_token", newSession.refreshToken).putString("email", newSession.email).apply()
+                                    prefs.edit().putString("access_token", newSession.accessToken).putString("refresh_token", newSession.refreshToken).putString("email", newSession.email).putString("user_id", newSession.userId).apply()
                                 } catch (e: Exception) { errorText = e.message ?: "Could not authenticate." }
                                 finally { busy = false }
                             }
@@ -862,6 +865,10 @@ fun ProfileScreen(savedCount: Int, hasExploredDrama: Boolean, onOpenReportIssue:
                 ApexMark(62.dp)
                 Text("Welcome to Apex", fontSize = 22.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp))
                 Text(session!!.email, color = Muted, fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                Text("ACCOUNT UID", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp, modifier = Modifier.padding(top = 14.dp))
+                SelectionContainer {
+                    Text(session!!.userId, color = Muted, fontSize = 10.sp, modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+                }
                 Spacer(Modifier.height(17.dp))
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(18.dp)).background(Panel).padding(18.dp), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column {
