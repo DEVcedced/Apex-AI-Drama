@@ -25,7 +25,9 @@ jobs:
           gradle-version: "8.9"
       - name: Build debug APK
         run: gradle --no-daemon --stacktrace assembleDebug
-      - name: Verify APK\n        run: test -s app/build/outputs/apk/debug/app-debug.apk\n      - name: Upload APK
+      - name: Verify APK
+        run: test -s app/build/outputs/apk/debug/app-debug.apk
+      - name: Upload APK
         uses: actions/upload-artifact@v6
         with:
           name: apex-ai-drama-debug-apk
