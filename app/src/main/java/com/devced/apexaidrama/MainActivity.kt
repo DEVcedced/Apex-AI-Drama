@@ -204,6 +204,29 @@ private fun claimApexDailyCoins(accessToken: String): JSONObject {
     } finally { connection.disconnect() }
 }
 
+
+private fun createTelegramLink(accessToken: String): JSONObject {
+    val connection = (URL("$SUPABASE_URL/functions/v1/telegram-account-link").openConnection() as HttpURLConnection).apply {
+        requestMethod = "POST"
+        connectTimeout = 15000
+        readTimeout = 20000
+        doOutput = true
+        setRequestProperty("apikey", SUPABASE_PUBLISHABLE_KEY)
+        setRequestProperty("Authorization", "Bearer $accessToken")
+        setRequestProperty("Content-Type", "application/json")
+        setRequestProperty("Accept", "application/json")
+    }
+    try {
+        connection.outputStream.use { it.write("{}".toByteArray(Charsets.UTF_8)) }
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
+        val body = stream.bufferedReader().use { it.readText() }
+        val result = JSONObject(body)
+        if (code !in 200..299) error(result.optString("error").ifBlank { "Could not start Telegram linking." })
+        return result
+    } finally { connection.disconnect() }
+}
+
 private fun fetchPublishedDramas(): List<Drama> {
     val url = URL("$SUPABASE_URL/rest/v1/dramas?select=id,title,synopsis,genres,episodes(id,episode_number,title)&status=eq.published&episodes.status=eq.published&order=created_at.desc")
     val connection = (url.openConnection() as HttpURLConnection).apply {
@@ -828,6 +851,10 @@ fun ProfileScreen(savedCount: Int, hasExploredDrama: Boolean, onOpenReportIssue:
     var coins by remember { mutableStateOf(0L) }
     var checkedIn by remember { mutableStateOf(false) }
     var statusText by remember { mutableStateOf<String?>(null) }
+    var telegramLinkBusy by remember { mutableStateOf(false) }
+    var telegramLinked by remember { mutableStateOf(false) }
+    var telegramLinkUrl by remember { mutableStateOf<String?>(null) }
+    var telegramStatus by remember { mutableStateOf<String?>(null) }
 
     fun refreshWallet(active: ApexSession) {
         scope.launch {
@@ -933,6 +960,44 @@ fun ProfileScreen(savedCount: Int, hasExploredDrama: Boolean, onOpenReportIssue:
                         Text("SAVED SERIES", color = Muted, fontSize = 9.sp, letterSpacing = 1.3.sp)
                         Text(savedCount.toString(), fontSize = 25.sp, fontWeight = FontWeight.Bold)
                     }
+                }
+                Spacer(Modifier.height(16.dp))
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Panel).padding(15.dp)) {
+                    Text("TELEGRAM ACCOUNT", color = Gold, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
+                    Text(if (telegramLinked) "Telegram connected" else "Connect your Telegram account", fontSize = 14.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 5.dp))
+                    Text("Linking connects Telegram to this signed-in Apex account. It does not replace your email login or change your wallet.", color = Muted, fontSize = 10.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 5.dp))
+                    Button(
+                        onClick = {
+                            val active = session ?: return@Button
+                            telegramLinkBusy = true
+                            telegramStatus = null
+                            scope.launch {
+                                try {
+                                    val result = withContext(Dispatchers.IO) { createTelegramLink(active.accessToken) }
+                                    telegramLinked = result.optBoolean("linked")
+                                    telegramLinkUrl = result.optString("bot_url").takeIf { it.startsWith("https://t.me/") }
+                                    telegramStatus = if (telegramLinked) "Your Telegram account is already connected." else "Open the bot link and press START within 10 minutes."
+                                    if (telegramLinkUrl != null) {
+                                        context.startActivity(Intent(Intent.ACTION_VIEW, android.net.Uri.parse(telegramLinkUrl)))
+                                    }
+                                } catch (e: Exception) {
+                                    telegramStatus = e.message ?: "Telegram linking could not start."
+                                } finally { telegramLinkBusy = false }
+                            }
+                        },
+                        enabled = !telegramLinkBusy && !telegramLinked,
+                        modifier = Modifier.fillMaxWidth().padding(top = 10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Violet)
+                    ) {
+                        if (telegramLinkBusy) CircularProgressIndicator(Modifier.size(16.dp), color = Color.White, strokeWidth = 2.dp)
+                        else Text(if (telegramLinked) "CONNECTED" else "CONNECT TELEGRAM", fontWeight = FontWeight.Bold, fontSize = 10.sp)
+                    }
+                    telegramStatus?.let { Text(it, color = Gold, fontSize = 10.sp, lineHeight = 15.sp, modifier = Modifier.padding(top = 7.dp)) }
+                    TextButton(onClick = {
+                        telegramLinked = false
+                        telegramLinkUrl = null
+                        telegramStatus = "Tap Connect Telegram to check or create a fresh link."
+                    }) { Text("REFRESH LINK STATUS", color = Muted, fontSize = 9.sp) }
                 }
                 Spacer(Modifier.height(18.dp))
                 Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Brush.linearGradient(listOf(Color(0xFF263B67), Panel))).padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
