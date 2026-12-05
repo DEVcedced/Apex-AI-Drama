@@ -69,7 +69,7 @@ private const val SUPABASE_URL = "https://erexgcvbvchossehranl.supabase.co"
 private const val SUPABASE_PUBLISHABLE_KEY = "sb_publishable_UcEBz_Hgbbc4MDbLxmB-NA_0-7Et4iu"
 
 private fun fetchPublishedDramas(): List<Drama> {
-    val url = URL("$SUPABASE_URL/rest/v1/dramas?select=title,synopsis,genres&status=eq.published&order=created_at.desc")
+    val url = URL("$SUPABASE_URL/rest/v1/dramas?select=title,synopsis,genres,episodes(episode_number)&status=eq.published&order=created_at.desc")
     val connection = (url.openConnection() as HttpURLConnection).apply {
         requestMethod = "GET"
         connectTimeout = 15000
@@ -92,7 +92,7 @@ private fun fetchPublishedDramas(): List<Drama> {
             Drama(
                 title = row.optString("title", "Untitled drama"),
                 genre = genre,
-                episodes = 0,
+                episodes = row.optJSONArray("episodes")?.length() ?: 0,
                 description = row.optString("synopsis", "").ifBlank { "More story details coming soon." },
                 tag = "APEX SERIES"
             )
