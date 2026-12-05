@@ -32,6 +32,7 @@ private const val REPORT_API_KEY = "sb_publishable_UcEBz_Hgbbc4MDbLxmB-NA_0-7Et4
 private const val REPORT_SESSION_PREFS = "apex_support_auth"
 
 private data class ReportSession(val access: String, val refresh: String, val userId: String, val expiry: Long)
+private data class ReportSubmitResult(val reportId: String, val telegramNotified: Boolean)
 
 private object ReportApi {
     private fun request(path: String, method: String, token: String? = null, body: JSONObject? = null, prefer: String? = null): String {
@@ -92,7 +93,7 @@ private object ReportApi {
         return saveSession(context, JSONObject(request("/auth/v1/signup", "POST", body = JSONObject().put("data", JSONObject()))))
     }
 
-    suspend fun submit(context: Context, category: String, details: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+    suspend fun submit(context: Context, category: String, details: String): ReportSubmitResult = withContext(Dispatchers.IO) {
         val session = session(context)
         val reportBody = JSONObject()
             .put("user_id", session.userId)
@@ -107,8 +108,10 @@ private object ReportApi {
             append(details)
         }
         val telegramBody = JSONObject().put("message", telegramText).put("report_id", reportId).put("user", session.userId)
-        request("/functions/v1/send-report-to-telegram", "POST", session.access, telegramBody)
-        true to reportId
+        val notified = runCatching {
+            request("/functions/v1/send-report-to-telegram", "POST", session.access, telegramBody)
+        }.isSuccess
+        ReportSubmitResult(reportId, notified)
     }
 }
 
@@ -135,6 +138,7 @@ fun ReportIssueScreen(onBack: () -> Unit) {
     var details by remember { mutableStateOf("") }
     var sending by remember { mutableStateOf(false) }
     var success by remember { mutableStateOf(false) }
+    var telegramWarning by remember { mutableStateOf(false) }
     var errorText by remember { mutableStateOf<String?>(null) }
 
     Column(Modifier.fillMaxSize().background(Color(0xFF080A12))) {
@@ -207,7 +211,12 @@ fun ReportIssueScreen(onBack: () -> Unit) {
 
             errorText?.let { Text(it, color = Color(0xFFFF8D8D), fontSize = 12.sp) }
             if (success) {
-                Text("Report submitted. The Apex admin has been notified through Telegram.", color = Color(0xFF8FE0B0), fontSize = 13.sp)
+                Text(
+                    if (telegramWarning) "Your report was saved successfully, but Telegram notification failed. Your report is still in the admin report database."
+                    else "Report submitted. The Apex admin has been notified through Telegram.",
+                    color = if (telegramWarning) Color(0xFFFFD27A) else Color(0xFF8FE0B0),
+                    fontSize = 13.sp
+                )
             }
             Text("Do not include passwords or payment details.", color = Color(0xFFA5ADC0), fontSize = 10.sp)
         }
@@ -221,10 +230,12 @@ fun ReportIssueScreen(onBack: () -> Unit) {
                     sending = true
                     errorText = null
                     success = false
+                    telegramWarning = false
                     scope.launch {
                         try {
-                            ReportApi.submit(context, category.databaseValue, "Category: ${category.label}\n\n$description")
+                            val result = ReportApi.submit(context, category.databaseValue, "Category: ${category.label}\n\n$description")
                             success = true
+                            telegramWarning = !result.telegramNotified
                             details = ""
                         } catch (error: Exception) {
                             errorText = error.message ?: "The report could not be submitted. Please try again."
